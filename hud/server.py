@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from gmail_assistant import audit, bookings, feedback, gmail_filters, knowledge, learner, promotion, style_learner, sync, trust  # noqa: E402
+from gmail_assistant import audit, bookings, digest, feedback, gmail_filters, hygiene, knowledge, learner, promotion, style_learner, sync, trust  # noqa: E402
 from gmail_assistant.config import OWN_ACCOUNTS, SIGN_OFF  # noqa: E402
 from gmail_assistant.sample_data import SAMPLE_EMAILS  # noqa: E402
 from gmail_assistant.triage import EmailMeta, triage_email  # noqa: E402
@@ -113,6 +113,7 @@ def build_state() -> dict[str, Any]:
     sent_examples = style_learner.load_sent_examples(limit=20)
     booking_items = bookings.load_bookings()
     booking_summary = bookings.pipeline_summary()
+    hygiene_report = hygiene.analyze_hygiene(emails)
 
     return {
         "counts": {**counts, "needs_review": k_stats["needs_review"], "knowledge_confirmed": k_stats["confirmed"]},
@@ -131,6 +132,7 @@ def build_state() -> dict[str, Any]:
         "bookings": booking_items,
         "booking_summary": booking_summary,
         "booking_stages": [{"id": s, "label": bookings.STAGE_LABELS[s]} for s in bookings.STAGES],
+        "hygiene": hygiene_report,
         "audit": {"events": audit_events, "summary": audit_summary},
         "review_notes": feedback.load_review_notes(limit=30),
         "submissions": list(reversed(feedback.submissions()[-30:])),
@@ -403,6 +405,26 @@ class HudHandler(BaseHTTPRequestHandler):
             item = feedback.add_review_note(text, category=str(body.get("category", "general")))
             audit.log_event(kind="review_note", detail=f"[{item['category']}] {text[:120]}")
             self._send_json({"ok": True, "note": item, "state": build_state()})
+            return
+
+        if parsed.path == "/api/hygiene/block-domain":
+            dom = str(body.get("domain", "")).strip().lower()
+            if not dom:
+                self._send_json({"ok": False, "error": "domain required"}, HTTPStatus.BAD_REQUEST)
+                return
+            cfg = trust.load_trust_config()
+            cfg["blocked_domains"] = sorted(set(cfg.get("blocked_domains", [])) | {dom})
+            trust.save_trust_config(cfg)
+            audit.log_event(kind="hygiene", detail=f"blocked domain: {dom}")
+            self._send_json({"ok": True, "state": build_state()})
+            return
+
+        if parsed.path == "/api/digest/generate":
+            emails = _load_emails()
+            out = digest.write_digest(emails)
+            md = out.read_text(encoding="utf-8")
+            audit.log_event(kind="digest", detail=f"generated {out.name}")
+            self._send_json({"ok": True, "path": str(out), "markdown": md, "state": build_state()})
             return
 
         if parsed.path == "/api/export-handoff":

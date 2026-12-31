@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from gmail_assistant import audit, bookings, feedback, gmail_filters, knowledge, learner, ledger, promotion, style_learner, sync, trust
+from gmail_assistant import audit, bookings, digest, feedback, gmail_filters, hygiene, knowledge, learner, ledger, promotion, style_learner, sync, trust
 from gmail_assistant.sample_data import SAMPLE_EMAILS
 from gmail_assistant.triage import (
     NEW_INQUIRY,
@@ -322,6 +322,34 @@ class TestLearningAndPromotionLoop(unittest.TestCase):
             summary = bookings.pipeline_summary(bp)
             self.assertEqual(summary["total"], 4)
             self.assertGreaterEqual(summary["active_value"], 4500.0)
+
+    def test_hygiene_protects_receipts_and_sanitizes_filenames(self) -> None:
+        self.assertEqual(hygiene.safe_filename(r"..\..\CON.pdf"), "_CON.pdf")
+        self.assertEqual(hygiene.safe_filename("bad:name*?.pdf"), "bad_name__.pdf")
+        emails = [
+            EmailMeta(message_id="h1", sender="Promo <deals@spamshop.com>", recipient="lukeoporter@gmail.com", subject="Flash Sale 70%"),
+            EmailMeta(message_id="h2", sender="Promo <deals@spamshop.com>", recipient="lukeoporter@gmail.com", subject="Ending tonight"),
+            EmailMeta(message_id="h3", sender="Billing <billing@att.com>", recipient="lukeoporter@gmail.com", subject="Your wireless bill is ready"),
+            EmailMeta(message_id="h4", sender="Billing <billing@att.com>", recipient="lukeoporter@gmail.com", subject="Payment confirmation"),
+        ]
+        with tempfile.TemporaryDirectory() as td:
+            rep = hygiene.analyze_hygiene(emails, trust_path=Path(td) / "trust.json")
+            doms = [p["domain"] for p in rep["unwanted_proposals"]]
+            self.assertIn("spamshop.com", doms)
+            self.assertNotIn("att.com", doms)  # billing/receipt domain protected
+            self.assertEqual(len(rep["receipt_candidates"]), 2)
+
+            md = digest.build_digest_markdown(
+                emails,
+                base=Path(td) / "fb",
+                trust_path=Path(td) / "trust.json",
+                knowledge_path=Path(td) / "knowledge.json",
+                bookings_path=Path(td) / "bookings.json",
+                sent_log_path=Path(td) / "sent.jsonl",
+                audit_path=Path(td) / "audit.jsonl",
+            )
+            self.assertIn("Weekly Review & Audit Digest", md)
+            self.assertIn("spamshop.com", md)
 
 
 if __name__ == "__main__":

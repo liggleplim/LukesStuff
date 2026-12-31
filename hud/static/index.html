@@ -303,6 +303,15 @@
     </div>
 
     <div class="card">
+      <h2>
+        Weekly Review / Audit Digest (All Arms)
+        <button class="btn gold" onclick="generateDigest()">Generate Digest</button>
+      </h2>
+      <div class="kv">Pulls inbox triage, confirmed knowledge, voice profile, booking pipeline, hygiene proposals, open review notes, and career bridge status into <code>data/weekly_audit.md</code>.</div>
+      <pre id="digest-preview" class="hidden"></pre>
+    </div>
+
+    <div class="card">
       <h2>Notes for Next Automated Review</h2>
       <div class="kv">Not tied to a specific email? Leave any instruction, preference, or idea here — the next AI review reads every open note first.</div>
       <div style="display:flex;gap:8px;margin:8px 0">
@@ -454,6 +463,11 @@
       </h2>
       <div class="kv">Labeled submissions: <strong id="sub-count">0</strong> · Proposed/active rules: <strong id="prop-count">0</strong></div>
       <div class="kv">Every time you click <strong>Mark Unwanted</strong> or <strong>Mark Client</strong> on an inbox tile, it feeds the precision/support learner and replays against your rules.</div>
+    </div>
+    <div class="card">
+      <h2>Mailbox Hygiene Proposals (Shadow Mode — Real Data)</h2>
+      <div class="kv">Repeat non-billing senders detected across your synced emails. Copy the filter query into Gmail or click <strong>Block Domain</strong> to add it to your zero-token list.</div>
+      <div id="hygiene-list"></div>
     </div>
     <div class="card">
       <h2>Recent Feedback &amp; Context History</h2>
@@ -798,6 +812,25 @@ function render() {
       </tbody></table>`;
   }
 
+  // Hygiene proposals (Trust & Learn tab)
+  const hyg = STATE.hygiene || { unwanted_proposals: [], receipt_candidates: [] };
+  const hl = document.getElementById('hygiene-list');
+  const uProps = hyg.unwanted_proposals || [];
+  hl.innerHTML = uProps.length
+    ? `<table><thead><tr><th>Domain</th><th>Emails</th><th>Sample Subject</th><th>Gmail Filter</th><th>Action</th></tr></thead><tbody>${uProps.map(p => `
+        <tr>
+          <td><strong>${esc(p.domain)}</strong></td>
+          <td>${p.count}</td>
+          <td class="kv" style="margin:0">${esc((p.samples || [])[0] || '')}</td>
+          <td><code>${esc(p.gmail_query)}</code></td>
+          <td>
+            <button class="btn" onclick="copyText('${esc(p.gmail_query)}', 'Filter copied')">Copy</button>
+            ${p.already_blocked ? '<span class="chip live">blocked</span>' : `<button class="btn danger" onclick="blockDomain('${esc(p.domain)}')">Block Domain</button>`}
+          </td>
+        </tr>`).join('')}</tbody></table>
+      <div class="kv" style="margin-top:8px">Billing/receipt candidates protected from blocking: <strong>${(hyg.receipt_candidates || []).length}</strong></div>`
+    : '<div class="kv">No repeat noise domains detected yet.</div>';
+
   // Trust & Learn
   document.getElementById('sub-count').textContent = STATE.submissions_count;
   document.getElementById('prop-count').textContent = STATE.proposals.length;
@@ -997,6 +1030,20 @@ async function moveBookingStage(id, stage) {
 async function scanSyncAndGaps() {
   const res = await api('/api/sync/scan', {});
   if (res.ok) { STATE = res.state; render(); toast(`Scan done: ${res.gaps_added} gap(s), ${res.sent_ingested} sent logged`); }
+}
+async function blockDomain(domain) {
+  const res = await api('/api/hygiene/block-domain', {domain});
+  if (res.ok) { STATE = res.state; render(); toast(`Blocked ${domain}`); }
+}
+async function generateDigest() {
+  const res = await api('/api/digest/generate', {});
+  if (res.ok) {
+    const el = document.getElementById('digest-preview');
+    el.textContent = res.markdown;
+    el.classList.remove('hidden');
+    STATE = res.state; render();
+    toast('Digest saved to data/weekly_audit.md');
+  }
 }
 async function exportHandoff() {
   const res = await api('/api/export-handoff', {});
