@@ -75,6 +75,23 @@ def default_templates() -> list[dict[str, Any]]:
             "uses": 0,
         },
         {
+            "id": "tpl-video-delivery",
+            "name": "Video Delivery (Vimeo + Dropbox)",
+            "scenario": "REAL_CLIENT_THREAD",
+            "subject_hint": "Wedding Film | {couple}",
+            "body": (
+                "Hi {couple},\n\n"
+                "It was such an absolute pleasure capturing your wedding day, you both were delightful to work with! "
+                "Your film is ready and I hope you love reliving every moment of it.\n\n"
+                "Here are both links:\n"
+                "- Vimeo (for immediate viewing and sharing): {vimeo_link}\n"
+                "- Dropbox (full downloadable files plus ceremony & toasts): {dropbox_link}\n\n"
+                f"{SIGN_OFF}"
+            ),
+            "status": "active",
+            "uses": 0,
+        },
+        {
             "id": "tpl-pricing-followup",
             "name": "Pricing / Package Follow-Up",
             "scenario": "NEW_INQUIRY",

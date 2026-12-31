@@ -1,6 +1,6 @@
 # Gemini Personal Agent Handoff — Luke Porter Films Gmail Assistant
 
-Generated from `LukesStuff` HUD on **2026-12-30 21:29**.
+Generated from `LukesStuff` HUD on **2026-12-30 21:31**.
 Paste or upload this file to your **Gemini Personal Agent** in the Google Gemini app to sync the latest zero-token filters, triage gate, and rules.
 
 ---
@@ -12,7 +12,7 @@ Paste or upload this file to your **Gemini Personal Agent** in the Google Gemini
 * **Updated Trigger Filter (Layer 1 — 0 tokens):**
 
 ```text
-(label:Client-Inquiries OR (to:(lukeporterfilms@gmail.com OR lukeoporter@gmail.com) (wedding OR videography OR photography OR availability OR booking OR inquiry OR footage OR film OR gallery))) -from:lukeporterfilms@gmail.com -from:lukeoporter@gmail.com -label:Unwanted -unsubscribe -from:noreply -from:no-reply -from:donotreply -from:do-not-reply -from:info@ -from:support@ -from:news@ -from:marketing@ -from:hello@ -from:sales@ -from:team@ -from:billing@ -from:indeed.com -from:linkedin.com -from:ziprecruiter.com -from:glassdoor.com -subject:"job alert" -subject:"recommended jobs" -category:promotions -category:updates -category:social -subject:"Automatic reply" -subject:"Out of Office" -subject:"Auto-reply" -subject:"Undeliverable" -"SEO" -"backlinks" -"guest post" -"lead generation" -"virtual assistant" -"outsource" -"video editing service" -"sponsored" -"partnership opportunity" -"quick question" -"book a call"
+(label:Client-Inquiries OR (to:(lukeporterfilms@gmail.com OR lukeoporter@gmail.com) (wedding OR videography OR photography OR availability OR booking OR inquiry OR footage OR film OR gallery))) -from:lukeporterfilms@gmail.com -from:lukeoporter@gmail.com -label:Unwanted -unsubscribe -from:noreply -from:no-reply -from:donotreply -from:do-not-reply -from:info@ -from:support@ -from:news@ -from:marketing@ -from:hello@ -from:sales@ -from:team@ -from:billing@ -from:indeed.com -from:linkedin.com -from:ziprecruiter.com -from:glassdoor.com -subject:"job alert" -subject:"recommended jobs" -category:promotions -category:updates -category:social -subject:"Automatic reply" -subject:"Out of Office" -subject:"Auto-reply" -subject:"Undeliverable" -"SEO" -"backlinks" -"guest post" -"lead generation" -"virtual assistant" -"outsource" -"video editing service" -"sponsored" -"partnership opportunity" -"quick question" -"book a call" -from:ishikuratoya.com -from:mannireaches.com
 ```
 
 * **Updated Prompt (Layers 2 & 3):**
@@ -52,7 +52,7 @@ Fetch plaintextBody (never HTML/CSS) and thread history as needed.
 * **Updated Trigger Filter (Layer 1 — 0 tokens):**
 
 ```text
-label:Personal -from:lukeporterfilms@gmail.com -from:lukeoporter@gmail.com -label:Unwanted -unsubscribe -from:noreply -from:no-reply -from:donotreply -from:billing@ -from:news@ -from:marketing@ -category:promotions -category:updates -category:social -subject:"Automatic reply" -subject:"Out of Office" -subject:"Auto-reply" -subject:"Undeliverable"
+label:Personal -from:lukeporterfilms@gmail.com -from:lukeoporter@gmail.com -label:Unwanted -unsubscribe -from:noreply -from:no-reply -from:donotreply -from:billing@ -from:news@ -from:marketing@ -category:promotions -category:updates -category:social -subject:"Automatic reply" -subject:"Out of Office" -subject:"Auto-reply" -subject:"Undeliverable" -from:ishikuratoya.com -from:mannireaches.com
 ```
 
 * **Prompt Rules:** Same metadata-first triage rule, exact receiving-account draft rule, never-auto-send rule, and strict `'Thanks so much!\n\nxLuke'` sign-off rule above.
@@ -76,7 +76,7 @@ Keep these paused (or delete them) so only the two active actions above run:
 | `Personal` | `Label_2` | Personal assistant trigger label. |
 
 ### Current Synced Blocklist / Allowlist
-* **Blocked domains:** *(none yet)*
+* **Blocked domains:** `ishikuratoya.com`, `mannireaches.com`
 * **Blocked addresses:** *(none yet)*
 * **Known client addresses:** *(none yet)*
 
@@ -169,6 +169,21 @@ xLuke
 Hey {first_name}!
 
 Thanks for reaching out! Our packages depend on coverage hours and deliverables, {pricing_line} I'm happy to tailor something to your timeline.
+
+Thanks so much!
+
+xLuke
+```
+
+#### Video Delivery (Vimeo + Dropbox) (`REAL_CLIENT_THREAD`)
+```text
+Hi {couple},
+
+It was such an absolute pleasure capturing your wedding day, you both were delightful to work with! Your film is ready and I hope you love reliving every moment of it.
+
+Here are both links:
+- Vimeo (for immediate viewing and sharing): {vimeo_link}
+- Dropbox (full downloadable files plus ceremony & toasts): {dropbox_link}
 
 Thanks so much!
 
