@@ -351,6 +351,36 @@ class TestLearningAndPromotionLoop(unittest.TestCase):
             self.assertIn("Weekly Review & Audit Digest", md)
             self.assertIn("spamshop.com", md)
 
+    def test_weekly_diff_and_protected_squarespace_relay(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            sp = Path(td) / "snapshot.json"
+            tp = Path(td) / "trust.json"
+            kp = Path(td) / "knowledge.json"
+            bp = Path(td) / "bookings.json"
+            emails = [
+                EmailMeta(message_id="sq1", sender="Form <form-submission@squarespace.info>", recipient="lukeporterfilms@gmail.com", subject="Form Submission 1"),
+                EmailMeta(message_id="sq2", sender="Form <form-submission@squarespace.info>", recipient="lukeporterfilms@gmail.com", subject="Form Submission 2"),
+                EmailMeta(message_id="no1", sender="Promo <hi@badpromo.com>", recipient="lukeoporter@gmail.com", subject="Sale 1"),
+                EmailMeta(message_id="no2", sender="Promo <hi@badpromo.com>", recipient="lukeoporter@gmail.com", subject="Sale 2"),
+            ]
+            # First run establishes snapshot
+            md1 = digest.build_digest_markdown(
+                emails, base=Path(td) / "fb", trust_path=tp, knowledge_path=kp,
+                bookings_path=bp, sent_log_path=Path(td) / "sent.jsonl",
+                audit_path=Path(td) / "audit.jsonl", snapshot_path=sp, update_snapshot=True,
+            )
+            self.assertIn('criteria.from: "badpromo.com"', md1)
+            self.assertNotIn('criteria.from: "squarespace.info"', md1)
+
+            # Second run after adding a blocked domain should report the diff
+            trust.save_trust_config({"enforce": False, "blocked_domains": ["newspam.io"]}, tp)
+            md2 = digest.build_digest_markdown(
+                emails, base=Path(td) / "fb", trust_path=tp, knowledge_path=kp,
+                bookings_path=bp, sent_log_path=Path(td) / "sent.jsonl",
+                audit_path=Path(td) / "audit.jsonl", snapshot_path=sp, update_snapshot=True,
+            )
+            self.assertIn("`newspam.io`", md2)
+
     def test_deliverables_and_career_bridge(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             dp = Path(td) / "deliverables.json"

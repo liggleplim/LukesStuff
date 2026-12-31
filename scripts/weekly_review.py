@@ -58,19 +58,19 @@ def main() -> None:
     gaps = sync.detect_knowledge_gaps(emails)
     proposed = learner.propose_from_feedback()
     promo_events = promotion.evaluate()
-    digest_path = digest.write_digest(emails)
+    digest_path = digest.write_digest(emails, also_write_docs=True, update_snapshot=True)
     handoff_path = gmail_filters.write_gemini_handoff()
 
     audit.log_event(
         kind="weekly_review",
         detail=f"emails={len(emails)} gaps={len(gaps)} proposed={len(proposed)} promo_events={len(promo_events)}",
     )
-    print(f"Weekly review complete:")
+    print(f"Weekly review complete (synced for Gemini Sunday 9:30 AM check):")
     print(f"  Emails analyzed : {len(emails)}")
     print(f"  New gaps found  : {len(gaps)}")
     print(f"  Rules proposed  : {len(proposed)}")
     print(f"  Promo events    : {len(promo_events)}")
-    print(f"  Audit digest    : {digest_path}")
+    print(f"  Audit digest    : {digest_path} + docs/weekly_audit.md")
     print(f"  Gemini handoff  : {handoff_path}")
 
 

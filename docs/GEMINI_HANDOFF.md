@@ -1,6 +1,6 @@
 # Gemini Personal Agent Handoff — Luke Porter Films Gmail Assistant
 
-Generated from `LukesStuff` HUD on **2026-12-30 21:36**.
+Generated from `LukesStuff` HUD on **2026-12-30 21:51**.
 Paste or upload this file to your **Gemini Personal Agent** in the Google Gemini app to sync the latest zero-token filters, triage gate, and rules.
 
 ---
@@ -116,7 +116,7 @@ Only **confirmed** items from the HUD **Improve** tab appear here. Unconfirmed `
 - **What is your cancellation or date-reschedule policy?** → Just don't be unreasonable.
 - **What is your standard policy & shipping cost when mailing a ~500 GB raw footage SSD?** → Client pays shipping + SSD at cost. But also Included in top package
 - **What short instructions do you want to send clients who ask how to share their wedding film on Instagram?** → We'll probably be using SmugMug instead of Dropbox (unlimited storage). So SmugMug Download instructions so they can upload the video directly, or share vimeo link.
-- **How many years do you keep raw wedding footage archived after delivery (Marisa asked ~2.5 yrs later)?** → 1 year at best. 6 month is usually a safe bet.
+- **How many years do you keep raw wedding footage archived after delivery (Marisa asked ~2.5 yrs later)?** → 1 year at best. 6 month is usually a safe bet. (Be apologetic, the truth is that I just don't have money for tons of storage.
 
 ---
 
