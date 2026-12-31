@@ -86,26 +86,23 @@
 ### Spec A — Phase 2: Stale-Thread / Follow-Up Radar
 * **Goal:** Quietly surface *only* active `Client-Inquiries` threads and pipeline items that have stalled past a threshold — never spam or promotional mail.
 * **Triggers (default threshold: `4-5 days`):**
-  1. **Waiting on Luke's reply:** Last message in a `Client-Inquiries` thread is *not* from Luke's account and is `>= 4 days` old.
-  2. **Promised deliverable / SSD / tracking:** Thread or `deliverables.json` notes contain `SSD`, `tracking`, `shipping`, `drop`, `send over`, or `link` with status `!= delivered` (e.g., Karly & Ryan's ~500 GB raw footage SSD).
+  1. **Waiting on Luke's reply:** Last message in a `Client-Inquiries` thread is *not* from Luke's account and is `>= 3 days` old.
+  2. **Promised deliverable / SSD / tracking:** Thread or `deliverables.json` notes contain `SSD`, `tracking`, `shipping`, `drop`, `send over`, or `link` with status `!= delivered` (e.g., Karly & Ryan's ~500 GB raw footage SSD) for `>= 3 days`.
   3. **Unreturned quote / contract:** Booking stage is `inquiry` or `contract_sent` with no stage movement for `>= 5 days`.
 * **Action (draft-only):** Surface a single calm card in **Pipeline** + optional Gemini briefing line, with a one-click **`Copy Follow-Up Draft`** button ending strictly with `Thanks so much!\n\nxLuke`.
 * **Data contract:** Reads `data/emails.json`, `data/bookings.json`, and `data/deliverables.json`; writes zero mutations to Gmail.
 
 ---
 
-### Spec B — Phase 3: Two-Way Mobile Booking Confirmation Webhook
-* **Goal:** Let Luke approve or decline a requested wedding date from his phone in 2 seconds — backed by **Google Calendar FreeBusy** as the single source of truth, and **Gmail drafts only** (never auto-send).
-
-| Option | Pros | Cons | Best Fit |
-| --- | --- | --- | --- |
-| **Telegram Bot** (`Approve` / `Decline` inline buttons + free-text reply) | True two-way replies directly inside one chat thread; inline callback buttons; free; zero extra hosting apps on phone; easy to pass a custom note right into the draft. | Requires creating one BotFather bot token (stored in git-ignored `data/`). | **Recommended** for interactive executive-assistant control + custom reply notes. |
-| **ntfy + Mobile Approval Card** (push alert linking to a local/tunneled card) | Ultra-fast 1-minute setup; tiny footprint; great for one-way pings. | True two-way text replies require hosting a tiny reachable web callback / tunnel (Cloudflare Tunnel / Tailscale). | Best for simple one-way alerts if you don't want Telegram. |
-
+### Spec B — Phase 3: Two-Way Mobile Booking Confirmation (No Telegram Needed)
+* **Goal:** Let Luke approve or decline a requested wedding date from his **Google/Pixel phone** in 2 seconds — backed by **Google Calendar FreeBusy** as the single source of truth, and **Gmail drafts only** (never auto-send).
+* **Selected Path (Luke's Google/Pixel Stack — zero Telegram needed):**
+  * **Primary (zero extra apps):** **Gemini App + Gmail push notifications** on Pixel — reply naturally in Gemini chat (*"Yes, draft a call reply"* / *"Decline, booked"*) to create the draft in the exact receiving account.
+  * **Optional one-tap upgrade:** **`ntfy` Android app** (free, open-source) with inline `Approve` / `Decline` action buttons hitting a private local/tunneled callback if one-tap buttons are ever wanted.
 * **Safe Booking Flow:**
   1. `NEW_INQUIRY` with a parsed event date triggers a **Google Calendar FreeBusy** check across Luke's primary + studio calendars.
-  2. Push alert shows: *Couple · Date · Location · Calendar status (`OPEN` / `CONFLICT` / `HOLD`)* + **`[Approve → Draft Yes]`** · **`[Decline → Draft No]`** · **Reply text** (optional custom note).
-  3. Pressing a button **never sends mail** — it creates a Gmail draft in the **exact receiving account** (`lukeporterfilms@gmail.com` or `lukeoporter@gmail.com`) and updates `data/bookings.json` stage (`call_booked` or `archived`).
+  2. Mobile notification shows: *Couple · Date · Location · Calendar status (`OPEN` / `CONFLICT` / `HOLD`)* + option to approve/decline with an optional custom note.
+  3. Action **never sends mail** — it creates a Gmail draft in the **exact receiving account** (`lukeporterfilms@gmail.com` or `lukeoporter@gmail.com`) and updates `data/bookings.json` stage (`call_booked` or `archived`).
   4. Every decision is idempotent (keyed by `thread_id + event_date`) and logged to `data/audit_log.jsonl`.
 
 ---
