@@ -1,0 +1,263 @@
+"""Local web HUD server for Luke's Personal & Freelance home base (stdlib Python only)."""
+from __future__ import annotations
+
+import json
+import mimetypes
+import sys
+import webbrowser
+from http import HTTPStatus
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from typing import Any
+from urllib.parse import urlparse
+
+ROOT = Path(__file__).resolve().parent.parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from gmail_assistant import feedback, gmail_filters, learner, promotion, trust  # noqa: E402
+from gmail_assistant.config import OWN_ACCOUNTS, SIGN_OFF  # noqa: E402
+from gmail_assistant.sample_data import SAMPLE_EMAILS  # noqa: E402
+from gmail_assistant.triage import EmailMeta, triage_email  # noqa: E402
+
+STATIC_DIR = Path(__file__).resolve().parent / "static"
+
+
+def _load_emails() -> list[EmailMeta]:
+    """Load imported emails from data/emails.json if present, else audit-based samples."""
+    custom = ROOT / "data" / "emails.json"
+    if custom.exists():
+        try:
+            raw = json.loads(custom.read_text(encoding="utf-8"))
+            if isinstance(raw, list) and raw:
+                return [
+                    EmailMeta(
+                        message_id=str(item.get("message_id", "")),
+                        thread_id=str(item.get("thread_id", "")),
+                        sender=str(item.get("sender", "")),
+                        recipient=str(item.get("recipient", "")),
+                        subject=str(item.get("subject", "")),
+                        snippet=str(item.get("snippet", "")),
+                        labels=tuple(item.get("labels", ())),
+                        has_luke_reply=bool(item.get("has_luke_reply", False)),
+                        has_list_unsubscribe=bool(item.get("has_list_unsubscribe", False)),
+                        history=str(item.get("history", "")),
+                        received_at=str(item.get("received_at", "")),
+                        account=str(item.get("account", "")),
+                    )
+                    for item in raw
+                ]
+        except (OSError, ValueError):
+            pass
+    return list(SAMPLE_EMAILS)
+
+
+def build_state() -> dict[str, Any]:
+    trust_cfg = trust.load_trust_config()
+    proposals = feedback.load_proposals()
+    active_rules = [p for p in proposals if p.get("status") == "active"]
+    promo_state = promotion.load_state().get("rules", {})
+
+    emails = _load_emails()
+    items = []
+    counts = {
+        "total": len(emails),
+        "new_inquiry": 0,
+        "ongoing_thread": 0,
+        "blocked": 0,
+        "tokens_saved": 0,
+        "points": feedback.total_points(),
+    }
+
+    for em in emails:
+        res = triage_email(em, trust_cfg=trust_cfg, active_rules=active_rules, log_audit=False)
+        if res.classification == "NEW_INQUIRY":
+            counts["new_inquiry"] += 1
+        elif res.classification == "REAL_CLIENT_THREAD":
+            counts["ongoing_thread"] += 1
+        if res.action == "block":
+            counts["blocked"] += 1
+        if res.tokens_saved:
+            counts["tokens_saved"] += 1
+        items.append({
+            "message_id": em.message_id,
+            "thread_id": em.thread_id,
+            "sender": em.sender,
+            "recipient": em.recipient,
+            "account": em.account or res.draft_account,
+            "subject": em.subject,
+            "snippet": em.snippet,
+            "labels": list(em.labels),
+            "has_luke_reply": em.has_luke_reply,
+            "received_at": em.received_at,
+            "triage": res.to_dict(),
+        })
+
+    enriched_proposals = []
+    for p in proposals:
+        ps = promo_state.get(p["id"], {})
+        enriched_proposals.append({
+            **p,
+            "live": promotion.is_live(p["id"]),
+            "right": int(ps.get("right", 0)),
+            "wrong": int(ps.get("wrong", 0)),
+            "promo_reason": ps.get("reason", ""),
+        })
+
+    return {
+        "counts": counts,
+        "accounts": list(OWN_ACCOUNTS),
+        "sign_off": SIGN_OFF,
+        "using_sample_data": not (ROOT / "data" / "emails.json").exists(),
+        "emails": items,
+        "proposals": enriched_proposals,
+        "promotion_paused": promotion.is_paused(),
+        "trust": trust_cfg,
+        "submissions_count": len(feedback.submissions()),
+        "filters": {
+            "work_query": gmail_filters.build_work_trigger_query(),
+            "personal_query": gmail_filters.build_personal_trigger_query(),
+            "system_prompt": gmail_filters.build_system_prompt(),
+            "handoff_md": gmail_filters.render_gemini_handoff_md(),
+        },
+    }
+
+
+class HudHandler(BaseHTTPRequestHandler):
+    def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
+        return  # quiet console
+
+    def _send_json(self, payload: dict[str, Any], status: int = HTTPStatus.OK) -> None:
+        raw = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(raw)))
+        self.end_headers()
+        self.wfile.write(raw)
+
+    def _read_json(self) -> dict[str, Any]:
+        length = int(self.headers.get("Content-Length", "0") or 0)
+        if length <= 0:
+            return {}
+        try:
+            data = json.loads(self.rfile.read(length).decode("utf-8"))
+            return data if isinstance(data, dict) else {}
+        except ValueError:
+            return {}
+
+    def do_GET(self) -> None:  # noqa: N802
+        parsed = urlparse(self.path)
+        if parsed.path == "/api/state":
+            self._send_json(build_state())
+            return
+
+        rel = "index.html" if parsed.path in ("/", "") else parsed.path.lstrip("/")
+        target = (STATIC_DIR / rel).resolve()
+        if not str(target).startswith(str(STATIC_DIR.resolve())) or not target.is_file():
+            self.send_error(HTTPStatus.NOT_FOUND)
+            return
+        mime, _ = mimetypes.guess_type(str(target))
+        data = target.read_bytes()
+        self.send_response(HTTPStatus.OK)
+        self.send_header("Content-Type", (mime or "application/octet-stream") + "; charset=utf-8")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def do_POST(self) -> None:  # noqa: N802
+        parsed = urlparse(self.path)
+        body = self._read_json()
+
+        if parsed.path == "/api/feedback":
+            label = str(body.get("label", "")).strip()
+            if not label:
+                self._send_json({"ok": False, "error": "label required"}, HTTPStatus.BAD_REQUEST)
+                return
+            doc = feedback.record_label_feedback(
+                message_id=str(body.get("message_id", "")),
+                sender=str(body.get("sender", "")),
+                subject=str(body.get("subject", "")),
+                snippet=str(body.get("snippet", "")),
+                label=label,
+                predicted_label=str(body.get("predicted_label", "")),
+                note=str(body.get("note", "")),
+            )
+            # Optional: add sender directly to blocklist/allowlist if requested
+            addr = trust.extract_address(str(body.get("sender", "")))
+            if body.get("update_trust") and addr:
+                cfg = trust.load_trust_config()
+                if label.lower() == "unwanted":
+                    cfg["blocked_addresses"] = sorted(set(cfg.get("blocked_addresses", [])) | {addr})
+                elif label.lower() == "client-inquiries":
+                    cfg["known_client_addresses"] = sorted(set(cfg.get("known_client_addresses", [])) | {addr})
+                trust.save_trust_config(cfg)
+            events = promotion.evaluate()
+            self._send_json({"ok": True, "submission": doc, "events": events, "state": build_state()})
+            return
+
+        if parsed.path == "/api/learn":
+            created = learner.propose_from_feedback()
+            events = promotion.evaluate()
+            self._send_json({"ok": True, "proposed": len(created), "events": events, "state": build_state()})
+            return
+
+        if parsed.path == "/api/proposal/status":
+            rid = str(body.get("id", "")).strip()
+            status = str(body.get("status", "")).strip()
+            try:
+                updated = feedback.set_proposal_status(rid, status)
+            except ValueError as exc:
+                self._send_json({"ok": False, "error": str(exc)}, HTTPStatus.BAD_REQUEST)
+                return
+            if not updated:
+                self._send_json({"ok": False, "error": "proposal not found"}, HTTPStatus.NOT_FOUND)
+                return
+            events = promotion.evaluate()
+            self._send_json({"ok": True, "proposal": updated, "events": events, "state": build_state()})
+            return
+
+        if parsed.path == "/api/promotion/pause":
+            paused = promotion.set_paused(bool(body.get("paused", False)))
+            self._send_json({"ok": True, "promotion_paused": paused, "state": build_state()})
+            return
+
+        if parsed.path == "/api/trust":
+            cfg = trust.load_trust_config()
+            for key in ("blocked_domains", "blocked_addresses", "known_client_domains", "known_client_addresses"):
+                if key in body and isinstance(body[key], list):
+                    cfg[key] = sorted({str(v).strip().lower() for v in body[key] if str(v).strip()})
+            if "enforce" in body:
+                cfg["enforce"] = bool(body["enforce"])
+            trust.save_trust_config(cfg)
+            self._send_json({"ok": True, "state": build_state()})
+            return
+
+        if parsed.path == "/api/export-handoff":
+            out = gmail_filters.write_gemini_handoff()
+            self._send_json({"ok": True, "path": str(out), "state": build_state()})
+            return
+
+        self._send_json({"ok": False, "error": "not found"}, HTTPStatus.NOT_FOUND)
+
+
+def serve(host: str = "127.0.0.1", port: int = 8787, open_browser: bool = False) -> None:
+    server = ThreadingHTTPServer((host, port), HudHandler)
+    url = f"http://{host}:{port}"
+    print(f"Luke's Personal & Freelance HUD running at {url}  (Ctrl+C to stop)")
+    if open_browser:
+        webbrowser.open(url)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        print("\nStopped.")
+    finally:
+        server.server_close()
+
+
+if __name__ == "__main__":
+    no_open = "--no-browser" in sys.argv
+    port_num = 8787
+    for arg in sys.argv[1:]:
+        if arg.startswith("--port="):
+            port_num = int(arg.split("=", 1)[1])
+    serve(port=port_num, open_browser=not no_open)

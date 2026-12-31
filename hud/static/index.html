@@ -1,0 +1,419 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Luke's HUD — Personal &amp; Freelance</title>
+<style>
+  :root {
+    --bg: #0f1115;
+    --panel: #171a21;
+    --panel-2: #1e222b;
+    --border: #2a303c;
+    --text: #eef1f5;
+    --muted: #8d96a8;
+    --gold: #e5b64c;
+    --gold-dim: rgba(229, 182, 76, 0.14);
+    --green: #3ecf8e;
+    --green-dim: rgba(62, 207, 142, 0.14);
+    --blue: #58a6ff;
+    --blue-dim: rgba(88, 166, 255, 0.14);
+    --red: #f26d6d;
+    --red-dim: rgba(242, 109, 109, 0.14);
+    --gray-dim: rgba(141, 150, 168, 0.14);
+    --radius: 10px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg); color: var(--text); font-size: 14px; line-height: 1.45;
+  }
+  header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 16px 24px; border-bottom: 1px solid var(--border); background: var(--panel);
+    position: sticky; top: 0; z-index: 10;
+  }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 10px var(--gold); }
+  .brand h1 { margin: 0; font-size: 16px; font-weight: 650; letter-spacing: 0.2px; }
+  .brand span { color: var(--muted); font-size: 12px; }
+  nav { display: flex; gap: 6px; }
+  nav button {
+    background: transparent; color: var(--muted); border: 1px solid transparent;
+    padding: 7px 14px; border-radius: 8px; cursor: pointer; font-weight: 550; font-size: 13px;
+  }
+  nav button:hover { color: var(--text); background: var(--panel-2); }
+  nav button.active { color: var(--gold); background: var(--gold-dim); border-color: rgba(229,182,76,0.35); }
+  main { max-width: 1280px; margin: 0 auto; padding: 20px 24px 48px; }
+  .counters {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 20px;
+  }
+  .kpi {
+    background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 14px 16px;
+  }
+  .kpi .num { font-size: 28px; font-weight: 700; line-height: 1.1; }
+  .kpi .lbl { color: var(--muted); font-size: 12px; margin-top: 4px; text-transform: uppercase; letter-spacing: 0.5px; }
+  .kpi.gold .num { color: var(--gold); }
+  .kpi.green .num { color: var(--green); }
+  .kpi.blue .num { color: var(--blue); }
+  .banner {
+    background: var(--gold-dim); border: 1px solid rgba(229,182,76,0.35); color: var(--gold);
+    border-radius: 8px; padding: 8px 12px; font-size: 12px; margin-bottom: 16px;
+  }
+  .layout { display: grid; grid-template-columns: 1.45fr 1fr; gap: 16px; align-items: start; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+  .tile {
+    background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 14px; cursor: pointer; transition: border-color 0.15s, transform 0.12s;
+  }
+  .tile:hover { border-color: #465066; transform: translateY(-1px); }
+  .tile.selected { border-color: var(--gold); box-shadow: 0 0 0 1px rgba(229,182,76,0.35); }
+  .tile.dim { opacity: 0.62; }
+  .tile-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .chip {
+    font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; letter-spacing: 0.3px;
+    display: inline-block;
+  }
+  .chip.NEW_INQUIRY { color: var(--gold); background: var(--gold-dim); }
+  .chip.REAL_CLIENT_THREAD { color: var(--green); background: var(--green-dim); }
+  .chip.VENDOR_PITCH_NOISE { color: var(--red); background: var(--red-dim); }
+  .chip.OTHER { color: var(--muted); background: var(--gray-dim); }
+  .chip.live { color: var(--green); background: var(--green-dim); }
+  .chip.proposed { color: var(--gold); background: var(--gold-dim); }
+  .chip.active { color: var(--blue); background: var(--blue-dim); }
+  .chip.rejected { color: var(--red); background: var(--red-dim); }
+  .tile h3 { margin: 0 0 4px; font-size: 14px; font-weight: 600; }
+  .tile .meta { color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .detail {
+    background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 18px; position: sticky; top: 84px;
+  }
+  .detail h2 { margin: 8px 0 6px; font-size: 16px; }
+  .kv { color: var(--muted); font-size: 12px; margin-bottom: 10px; }
+  .kv strong { color: var(--text); }
+  .snippet {
+    background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px;
+    padding: 12px; margin: 12px 0; font-size: 13px; color: #d5dae3;
+  }
+  .reasons { margin: 8px 0 14px; padding-left: 18px; color: var(--muted); font-size: 12.5px; }
+  .btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  button.btn {
+    border: 1px solid var(--border); background: var(--panel-2); color: var(--text);
+    padding: 8px 12px; border-radius: 8px; cursor: pointer; font-size: 12.5px; font-weight: 600;
+  }
+  button.btn:hover { border-color: #4b556b; }
+  button.btn.gold { background: var(--gold); color: #121417; border-color: var(--gold); }
+  button.btn.gold:hover { filter: brightness(1.06); }
+  button.btn.danger { color: var(--red); border-color: rgba(242,109,109,0.4); background: var(--red-dim); }
+  button.btn.ok { color: var(--green); border-color: rgba(62,207,142,0.4); background: var(--green-dim); }
+  .card {
+    background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 16px 18px; margin-bottom: 14px;
+  }
+  .card h2 { margin: 0 0 10px; font-size: 15px; display: flex; justify-content: space-between; align-items: center; }
+  pre {
+    background: #0b0d11; border: 1px solid var(--border); border-radius: 8px;
+    padding: 12px; overflow-x: auto; white-space: pre-wrap; word-break: break-word;
+    font-size: 12px; color: #cdd6e5; margin: 8px 0 0;
+  }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--border); }
+  th { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.4px; }
+  textarea, input[type="text"] {
+    width: 100%; background: #0b0d11; color: var(--text); border: 1px solid var(--border);
+    border-radius: 8px; padding: 8px 10px; font-family: inherit; font-size: 12.5px;
+  }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .hidden { display: none; }
+  .toast {
+    position: fixed; bottom: 20px; right: 20px; background: var(--panel-2); color: var(--text);
+    border: 1px solid var(--gold); padding: 10px 14px; border-radius: 8px; font-size: 13px;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.45); opacity: 0; transition: opacity 0.2s; pointer-events: none;
+  }
+  .toast.show { opacity: 1; }
+  @media (max-width: 900px) {
+    .counters { grid-template-columns: repeat(2, 1fr); }
+    .layout, .grid-2 { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <div class="dot"></div>
+    <div>
+      <h1>Luke's HUD</h1>
+      <span>Personal &amp; Freelance Home Base · Gmail Assistant v0.1</span>
+    </div>
+  </div>
+  <nav id="tabs">
+    <button data-tab="inbox" class="active">Inbox</button>
+    <button data-tab="rules">Filters &amp; Rules</button>
+    <button data-tab="learn">Learn</button>
+    <button data-tab="handoff">Gemini Handoff</button>
+  </nav>
+</header>
+
+<main>
+  <div class="counters">
+    <div class="kpi gold"><div class="num" id="k-new">0</div><div class="lbl">New Inquiries</div></div>
+    <div class="kpi green"><div class="num" id="k-ongoing">0</div><div class="lbl">Ongoing Threads</div></div>
+    <div class="kpi blue"><div class="num" id="k-saved">0</div><div class="lbl">Blocked / 0 Tokens</div></div>
+    <div class="kpi"><div class="num" id="k-points">0</div><div class="lbl">Improvement Points</div></div>
+  </div>
+
+  <div id="sample-banner" class="banner hidden">
+    Showing audit-based sample emails (no live Gmail credentials needed). Drop exported metadata into <code>data/emails.json</code> anytime to score real mail.
+  </div>
+
+  <!-- TAB 1: INBOX -->
+  <section id="tab-inbox">
+    <div class="layout">
+      <div class="tiles" id="email-tiles"></div>
+      <div class="detail" id="email-detail"><span class="kv">Select a tile to inspect its triage decision.</span></div>
+    </div>
+  </section>
+
+  <!-- TAB 2: FILTERS & RULES -->
+  <section id="tab-rules" class="hidden">
+    <div class="card">
+      <h2>
+        Work Email Assistant — Layer 1 Trigger Filter
+        <button class="btn gold" onclick="copyText(STATE.filters.work_query, 'Work trigger copied')">Copy Work Query</button>
+      </h2>
+      <pre id="work-query"></pre>
+    </div>
+    <div class="card">
+      <h2>
+        Personal Email Assistant — Layer 1 Trigger Filter
+        <button class="btn" onclick="copyText(STATE.filters.personal_query, 'Personal trigger copied')">Copy Personal Query</button>
+      </h2>
+      <pre id="personal-query"></pre>
+    </div>
+    <div class="card">
+      <h2>
+        Learned Rules &amp; Promotion Gate (3 right / 0 wrong → live, demotes on 1st miss)
+        <button class="btn" id="pause-btn" onclick="togglePause()"></button>
+      </h2>
+      <div id="rules-table"></div>
+    </div>
+  </section>
+
+  <!-- TAB 3: LEARN -->
+  <section id="tab-learn" class="hidden">
+    <div class="card">
+      <h2>
+        Feedback Learner
+        <button class="btn gold" onclick="runLearner()">Run Learner Now</button>
+      </h2>
+      <div class="kv">Labeled submissions: <strong id="sub-count">0</strong> · Proposed/active rules: <strong id="prop-count">0</strong></div>
+      <div class="kv">Every time you click <strong>Mark Unwanted</strong> or <strong>Mark Client</strong> on an inbox tile, it feeds the precision/support learner and replays against your rules.</div>
+    </div>
+    <div class="grid-2">
+      <div class="card">
+        <h2>Blocked List (Unwanted)</h2>
+        <div class="kv">Blocked domains (one per line)</div>
+        <textarea id="blocked-domains" rows="4"></textarea>
+        <div class="kv" style="margin-top:10px">Blocked addresses (one per line)</div>
+        <textarea id="blocked-addresses" rows="4"></textarea>
+      </div>
+      <div class="card">
+        <h2>Known Clients (Allowlist)</h2>
+        <div class="kv">Known client domains (one per line)</div>
+        <textarea id="known-domains" rows="4"></textarea>
+        <div class="kv" style="margin-top:10px">Known client addresses (one per line)</div>
+        <textarea id="known-addresses" rows="4"></textarea>
+      </div>
+    </div>
+    <button class="btn gold" onclick="saveTrust()">Save Trust Lists</button>
+  </section>
+
+  <!-- TAB 4: GEMINI HANDOFF -->
+  <section id="tab-handoff" class="hidden">
+    <div class="card">
+      <h2>
+        Gemini Personal Agent Handoff
+        <span style="display:flex;gap:8px">
+          <button class="btn" onclick="copyText(STATE.filters.handoff_md, 'Handoff markdown copied')">Copy Markdown</button>
+          <button class="btn gold" onclick="exportHandoff()">Export docs/GEMINI_HANDOFF.md</button>
+        </span>
+      </h2>
+      <pre id="handoff-md"></pre>
+    </div>
+  </section>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script>
+let STATE = null;
+let SELECTED_ID = null;
+
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), 2200);
+}
+
+function copyText(text, label) {
+  navigator.clipboard.writeText(text).then(() => toast(label || 'Copied'));
+}
+
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+async function api(path, body) {
+  const res = await fetch(path, body ? {
+    method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)
+  } : undefined);
+  return res.json();
+}
+
+function render() {
+  if (!STATE) return;
+  document.getElementById('k-new').textContent = STATE.counts.new_inquiry;
+  document.getElementById('k-ongoing').textContent = STATE.counts.ongoing_thread;
+  document.getElementById('k-saved').textContent = STATE.counts.tokens_saved;
+  document.getElementById('k-points').textContent = STATE.counts.points;
+  document.getElementById('sample-banner').classList.toggle('hidden', !STATE.using_sample_data);
+
+  // Tiles
+  const tiles = document.getElementById('email-tiles');
+  tiles.innerHTML = '';
+  STATE.emails.forEach(em => {
+    const t = em.triage;
+    const div = document.createElement('div');
+    div.className = 'tile' + (t.action === 'block' ? ' dim' : '') + (em.message_id === SELECTED_ID ? ' selected' : '');
+    div.onclick = () => { SELECTED_ID = em.message_id; render(); };
+    div.innerHTML = `
+      <div class="tile-top">
+        <span class="chip ${esc(t.classification)}">${esc(t.classification)}</span>
+        <span class="kv" style="margin:0">${t.tokens_saved ? '0-body' : 'body ok'}</span>
+      </div>
+      <h3>${esc(em.subject)}</h3>
+      <div class="meta">${esc(em.sender)}</div>
+    `;
+    tiles.appendChild(div);
+  });
+
+  // Detail
+  const det = document.getElementById('email-detail');
+  const cur = STATE.emails.find(e => e.message_id === SELECTED_ID) || STATE.emails[0];
+  if (cur) {
+    SELECTED_ID = cur.message_id;
+    const t = cur.triage;
+    det.innerHTML = `
+      <span class="chip ${esc(t.classification)}">${esc(t.classification)}</span>
+      <h2>${esc(cur.subject)}</h2>
+      <div class="kv">From: <strong>${esc(cur.sender)}</strong></div>
+      <div class="kv">Account: <strong>${esc(cur.account || cur.recipient)}</strong> · Tier: <strong>${esc(t.sender_tier)}</strong> · Layer: <strong>${esc(t.layer)}</strong></div>
+      <div class="kv">Action: <strong>${esc(t.action)}</strong></div>
+      <div class="snippet">${esc(cur.snippet)}</div>
+      <div class="kv" style="margin-bottom:4px"><strong>Why:</strong></div>
+      <ul class="reasons">${t.reasons.map(r => `<li>${esc(r)}</li>`).join('')}</ul>
+      <div class="btn-row">
+        <button class="btn ok" onclick="sendFeedback('Client-Inquiries', true)">Mark Client (+Allow)</button>
+        <button class="btn danger" onclick="sendFeedback('Unwanted', true)">Mark Unwanted (+Block)</button>
+        <button class="btn" onclick="sendFeedback('Other', false)">Mark Other</button>
+        <button class="btn gold" onclick="copyText(STATE.sign_off, 'Sign-off copied')">Copy Sign-Off</button>
+      </div>
+    `;
+  }
+
+  // Filters & Rules
+  document.getElementById('work-query').textContent = STATE.filters.work_query;
+  document.getElementById('personal-query').textContent = STATE.filters.personal_query;
+  document.getElementById('pause-btn').textContent = STATE.promotion_paused ? 'Resume Promotions' : 'Pause All Promotions';
+  const rt = document.getElementById('rules-table');
+  if (!STATE.proposals.length) {
+    rt.innerHTML = '<div class="kv">No learned rule proposals yet. Label a few emails in Inbox and click Run Learner Now.</div>';
+  } else {
+    rt.innerHTML = `<table>
+      <thead><tr><th>Rule</th><th>Target</th><th>Match</th><th>Support / Prec</th><th>Score</th><th>Status</th><th>Action</th></tr></thead>
+      <tbody>${STATE.proposals.map(p => `
+        <tr>
+          <td>${esc(p.name)}</td>
+          <td>${esc(p.target_label)}</td>
+          <td><code>${esc(JSON.stringify(p.match))}</code></td>
+          <td>${p.support} / ${Math.round((p.precision || 0) * 100)}%</td>
+          <td>${p.right} right · ${p.wrong} wrong</td>
+          <td><span class="chip ${p.live ? 'live' : esc(p.status)}">${p.live ? 'LIVE' : esc(p.status)}</span></td>
+          <td>
+            ${p.status !== 'active' ? `<button class="btn ok" onclick="setProp('${esc(p.id)}','active')">Approve</button>` : ''}
+            ${p.status !== 'rejected' ? `<button class="btn danger" onclick="setProp('${esc(p.id)}','rejected')">Reject</button>` : ''}
+          </td>
+        </tr>`).join('')}
+      </tbody></table>`;
+  }
+
+  // Learn
+  document.getElementById('sub-count').textContent = STATE.submissions_count;
+  document.getElementById('prop-count').textContent = STATE.proposals.length;
+  document.getElementById('blocked-domains').value = (STATE.trust.blocked_domains || []).join('\n');
+  document.getElementById('blocked-addresses').value = (STATE.trust.blocked_addresses || []).join('\n');
+  document.getElementById('known-domains').value = (STATE.trust.known_client_domains || []).join('\n');
+  document.getElementById('known-addresses').value = (STATE.trust.known_client_addresses || []).join('\n');
+
+  // Handoff
+  document.getElementById('handoff-md').textContent = STATE.filters.handoff_md;
+}
+
+async function sendFeedback(label, updateTrust) {
+  const cur = STATE.emails.find(e => e.message_id === SELECTED_ID);
+  if (!cur) return;
+  const res = await api('/api/feedback', {
+    message_id: cur.message_id, sender: cur.sender, subject: cur.subject,
+    snippet: cur.snippet, label, predicted_label: cur.triage.classification,
+    update_trust: updateTrust
+  });
+  if (res.ok) { STATE = res.state; render(); toast(`Saved as ${label} (+${res.submission.points} pts)`); }
+}
+
+async function runLearner() {
+  const res = await api('/api/learn', {});
+  if (res.ok) { STATE = res.state; render(); toast(`Learner done: ${res.proposed} proposal(s)`); }
+}
+
+async function setProp(id, status) {
+  const res = await api('/api/proposal/status', {id, status});
+  if (res.ok) { STATE = res.state; render(); toast(`Rule set to ${status}`); }
+}
+
+async function togglePause() {
+  const res = await api('/api/promotion/pause', {paused: !STATE.promotion_paused});
+  if (res.ok) { STATE = res.state; render(); toast(res.promotion_paused ? 'Promotions paused' : 'Promotions resumed'); }
+}
+
+async function saveTrust() {
+  const lines = id => document.getElementById(id).value.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+  const res = await api('/api/trust', {
+    blocked_domains: lines('blocked-domains'),
+    blocked_addresses: lines('blocked-addresses'),
+    known_client_domains: lines('known-domains'),
+    known_client_addresses: lines('known-addresses'),
+  });
+  if (res.ok) { STATE = res.state; render(); toast('Trust lists saved'); }
+}
+
+async function exportHandoff() {
+  const res = await api('/api/export-handoff', {});
+  if (res.ok) { STATE = res.state; render(); toast('Exported docs/GEMINI_HANDOFF.md'); }
+}
+
+document.querySelectorAll('#tabs button').forEach(btn => {
+  btn.onclick = () => {
+    document.querySelectorAll('#tabs button').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    ['inbox', 'rules', 'learn', 'handoff'].forEach(t => {
+      document.getElementById('tab-' + t).classList.toggle('hidden', t !== btn.dataset.tab);
+    });
+  };
+});
+
+api('/api/state').then(s => { STATE = s; render(); });
+</script>
+</body>
+</html>

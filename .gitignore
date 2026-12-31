@@ -1,0 +1,30 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.venv/
+venv/
+
+# Runtime data & local state (never commit personal emails, tokens, or ledgers)
+data/
+*.db
+*.sqlite
+*.sqlite3
+*.log
+*.jsonl
+*.tmp
+
+# Secrets & credentials
+.env
+*.pem
+*.key
+credentials*.json
+token*.json
+client_secret*.json
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

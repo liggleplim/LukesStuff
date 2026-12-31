@@ -1,0 +1,174 @@
+"""Unit tests for LukesStuff Gmail Assistant core engine and learning loop."""
+from __future__ import annotations
+
+import tempfile
+import unittest
+from pathlib import Path
+
+from gmail_assistant import feedback, gmail_filters, learner, ledger, promotion, trust
+from gmail_assistant.sample_data import SAMPLE_EMAILS
+from gmail_assistant.triage import (
+    NEW_INQUIRY,
+    OTHER,
+    REAL_CLIENT_THREAD,
+    VENDOR_PITCH_NOISE,
+    EmailMeta,
+    triage_email,
+)
+
+
+class TestTriageKnownCases(unittest.TestCase):
+    def _by_id(self, msg_id: str) -> EmailMeta:
+        return next(e for e in SAMPLE_EMAILS if e.message_id == msg_id)
+
+    def test_karly_ongoing_thread_drafts_in_same_account(self) -> None:
+        res = triage_email(self._by_id("msg-karly-01"))
+        self.assertEqual(res.classification, REAL_CLIENT_THREAD)
+        self.assertEqual(res.action, "draft_reply")
+        self.assertEqual(res.draft_account, "lukeporterfilms@gmail.com")
+        self.assertFalse(res.tokens_saved)
+
+    def test_marisa_past_wedding_footage_drafts(self) -> None:
+        res = triage_email(self._by_id("msg-marisa-01"))
+        self.assertEqual(res.classification, REAL_CLIENT_THREAD)
+        self.assertEqual(res.action, "draft_reply")
+
+    def test_new_wedding_inquiry_notifies_only(self) -> None:
+        res = triage_email(self._by_id("msg-new-inq-01"))
+        self.assertEqual(res.classification, NEW_INQUIRY)
+        self.assertEqual(res.action, "notify_only")
+
+    def test_oct12_self_sent_blocked_layer1(self) -> None:
+        res = triage_email(self._by_id("msg-self-01"))
+        self.assertEqual(res.action, "block")
+        self.assertEqual(res.layer, "layer1_zero_token")
+        self.assertEqual(res.sender_tier, "self")
+        self.assertTrue(res.tokens_saved)
+
+    def test_sep25_cold_outreach_blocked(self) -> None:
+        res = triage_email(self._by_id("msg-cold-01"))
+        self.assertEqual(res.classification, VENDOR_PITCH_NOISE)
+        self.assertEqual(res.action, "block")
+        self.assertTrue(res.tokens_saved)
+
+    def test_seo_vendor_blocked_layer1_sales_prefix(self) -> None:
+        res = triage_email(self._by_id("msg-seo-01"))
+        self.assertEqual(res.action, "block")
+        self.assertEqual(res.layer, "layer1_zero_token")
+        self.assertTrue(res.tokens_saved)
+
+    def test_job_alert_blocked_layer1(self) -> None:
+        res = triage_email(self._by_id("msg-indeed-01"))
+        self.assertEqual(res.classification, OTHER)
+        self.assertEqual(res.action, "block")
+        self.assertEqual(res.layer, "layer1_zero_token")
+
+    def test_newsletter_blocked_layer1(self) -> None:
+        res = triage_email(self._by_id("msg-news-01"))
+        self.assertEqual(res.action, "block")
+        self.assertEqual(res.layer, "layer1_zero_token")
+
+    def test_unwanted_label_blocks_even_with_wedding_keyword(self) -> None:
+        em = EmailMeta(
+            message_id="m-u1",
+            sender="Vendor <hi@spammydomain.com>",
+            recipient="lukeporterfilms@gmail.com",
+            subject="Wedding video inquiry",
+            labels=("Unwanted",),
+        )
+        res = triage_email(em)
+        self.assertEqual(res.classification, VENDOR_PITCH_NOISE)
+        self.assertEqual(res.layer, "layer1_zero_token")
+
+    def test_client_inquiries_followup_without_keyword(self) -> None:
+        em = EmailMeta(
+            message_id="m-c1",
+            sender="Sarah <sarah@example.com>",
+            recipient="lukeporterfilms@gmail.com",
+            subject="Re: Saturday",
+            snippet="Sounds great, see you at 2pm!",
+            labels=("Client-Inquiries",),
+            has_luke_reply=True,
+        )
+        res = triage_email(em)
+        self.assertEqual(res.classification, REAL_CLIENT_THREAD)
+        self.assertEqual(res.action, "draft_reply")
+
+
+class TestLearningAndPromotionLoop(unittest.TestCase):
+    def test_learn_promote_and_instant_demote(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            # Add 3 Unwanted emails from the same non-freemail vendor domain
+            for i in range(3):
+                feedback.record_label_feedback(
+                    message_id=f"u-{i}",
+                    sender=f"rep{i}@mannireaches.com",
+                    subject=f"Quick follow-up {i}",
+                    snippet="Want more wedding leads?",
+                    label="Unwanted",
+                    base=base,
+                )
+
+            proposed = learner.propose_from_feedback(base=base)
+            self.assertEqual(len(proposed), 1)
+            prop = proposed[0]
+            self.assertEqual(prop["target_label"], "Unwanted")
+            self.assertEqual(prop["match"], {"sender": ["mannireaches.com"]})
+            self.assertFalse(promotion.is_live(prop["id"], base=base))
+
+            # Approve -> evaluate -> should promote at 3 right / 0 wrong
+            feedback.set_proposal_status(prop["id"], "active", base=base)
+            events = promotion.evaluate(base=base)
+            self.assertEqual(events[0]["event"], "promote")
+            self.assertTrue(promotion.is_live(prop["id"], base=base))
+
+            # Kill-switch pauses live status
+            promotion.set_paused(True, base=base)
+            self.assertFalse(promotion.is_live(prop["id"], base=base))
+            promotion.set_paused(False, base=base)
+            self.assertTrue(promotion.is_live(prop["id"], base=base))
+
+            # One wrong outcome immediately demotes
+            feedback.record_label_feedback(
+                message_id="u-wrong",
+                sender="owner@mannireaches.com",
+                subject="Actual wedding booking",
+                snippet="My sister wants to hire you",
+                label="Client-Inquiries",
+                base=base,
+            )
+            events = promotion.evaluate(base=base)
+            self.assertEqual(events[0]["event"], "demote")
+            self.assertFalse(promotion.is_live(prop["id"], base=base))
+
+    def test_ledger_dedup(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            lp = Path(td) / "seen.json"
+            self.assertTrue(ledger.record_seen("abc", classification=NEW_INQUIRY, layer="layer2", path=lp))
+            self.assertFalse(ledger.record_seen("abc", classification=NEW_INQUIRY, layer="layer2", path=lp))
+            self.assertTrue(ledger.has_seen("abc", path=lp))
+
+    def test_trust_blocked_domain(self) -> None:
+        cfg = {"enforce": False, "blocked_domains": ["mannireaches.com"]}
+        self.assertEqual(trust.tier_of_sender("Manni <mannikinra@mannireaches.com>", cfg), "blocked")
+        self.assertEqual(trust.tier_of_sender("Luke <lukeoporter@gmail.com>", cfg), "self")
+
+    def test_gemini_handoff_contains_key_rules(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            md_path = gmail_filters.write_gemini_handoff(
+                Path(td) / "GEMINI_HANDOFF.md",
+                base=Path(td) / "fb",
+                trust_path=Path(td) / "trust.json",
+            )
+            text = md_path.read_text(encoding="utf-8")
+            self.assertIn("-from:lukeoporter@gmail.com", text)
+            self.assertIn("-from:lukeporterfilms@gmail.com", text)
+            self.assertIn("-label:Unwanted", text)
+            self.assertIn("label:Client-Inquiries", text)
+            self.assertIn("xLuke", text)
+            self.assertIn("VENDOR_PITCH_NOISE", text)
+
+
+if __name__ == "__main__":
+    unittest.main()
