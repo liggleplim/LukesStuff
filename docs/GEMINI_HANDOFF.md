@@ -1,6 +1,6 @@
 # Gemini Personal Agent Handoff — Luke Porter Films Gmail Assistant
 
-Generated from `LukesStuff` HUD on **2026-12-30 20:54**.
+Generated from `LukesStuff` HUD on **2026-12-30 21:29**.
 Paste or upload this file to your **Gemini Personal Agent** in the Google Gemini app to sync the latest zero-token filters, triage gate, and rules.
 
 ---
@@ -112,16 +112,18 @@ Only **confirmed** items from the HUD **Improve** tab appear here. Unconfirmed `
 - **Are there any blackout dates, busy seasons, or minimum booking rules the assistant should know?** → For the booking confirmation, we should have 2 things. 1: A calendar that we can call the truth (my google calendar), then everything is looking at that. If I have anything else on that day then we can show it as unavailable, otherwise it's good. But the final booking should always be a push notification to me, preferably on my phone so that I can confirm a booking.
 - **Is there any limit to what and who you will shoot? No, as long as the money is good.** → No, as long as the money is good.
 - **What markets are we targeting?** → Wealthy. Ideally we need to nail niches that cater to really wealthy people that just see me as an add-on to their event. They spent a lot of money and they want it captured. We offer high end Cinematic video of luxury events. But we also want to maybe offer Theater performance filming, or dog films, or other weird niches that really only exist for wealthy clientelle.
+- **Do you offer payment plans beyond the initial retainer and final balance?** → Yes, very flexible on payment.
+- **What is your cancellation or date-reschedule policy?** → Just don't be unreasonable.
 
 ---
 
 ## 6. Learned Voice Profile & Approved Templates
 
-* **Sent replies analyzed:** 0
+* **Sent replies analyzed:** 2
 * **Preferred greeting:** `Hey`
-* **Average length:** 0 words / 0 sentences
+* **Average length:** 6.0 words / 1.0 sentences
 * **Average edit distance from drafts:** 0.0%
-* **`xLuke` sign-off rate:** 100.0%
+* **`xLuke` sign-off rate:** 0.0%
 
 ### Recent Style Notes
 - *(Log sent replies in the HUD **Templates** tab to teach voice edits over time.)*
@@ -144,7 +146,7 @@ xLuke
 ```text
 Hey {first_name}!
 
-Congrats to you both — I would love to hear more about your day! I'm currently checking availability for {date} and would love to hop on a quick call or send over package details.
+Congrats to you both! I would love to hear more about your day! I'm currently checking availability for {date} and would love to hop on a quick call or send over package details.
 
 Thanks so much!
 
@@ -166,7 +168,7 @@ xLuke
 ```text
 Hey {first_name}!
 
-Thanks for reaching out! Our packages depend on coverage hours and deliverables — {pricing_line} I'm happy to tailor something to your timeline.
+Thanks for reaching out! Our packages depend on coverage hours and deliverables, {pricing_line} I'm happy to tailor something to your timeline.
 
 Thanks so much!
 

@@ -201,6 +201,29 @@
     opacity: 0; transition: opacity 0.2s; pointer-events: none;
   }
   .toast.show { opacity: 1; }
+  .search-backdrop {
+    position: fixed; inset: 0; background: rgba(7, 8, 12, 0.72); backdrop-filter: blur(6px);
+    z-index: 50; display: flex; align-items: flex-start; justify-content: center; padding-top: 12vh;
+  }
+  .search-backdrop.hidden { display: none; }
+  .search-modal {
+    width: min(640px, 92vw); background: rgba(20, 23, 31, 0.97);
+    border: 1px solid var(--border-gold); border-radius: 14px;
+    box-shadow: 0 24px 70px rgba(0,0,0,0.65), 0 0 36px rgba(232,184,75,0.16); overflow: hidden;
+  }
+  .search-modal input {
+    border: 0; border-bottom: 1px solid var(--border); border-radius: 0;
+    padding: 14px 16px; font-size: 14.5px; background: transparent;
+  }
+  .search-modal input:focus { box-shadow: none; }
+  .search-results { max-height: 360px; overflow-y: auto; padding: 6px; }
+  .search-hit {
+    padding: 10px 12px; border-radius: 8px; cursor: pointer; display: flex;
+    justify-content: space-between; align-items: center; gap: 10px;
+  }
+  .search-hit:hover { background: var(--gold-dim); }
+  .search-hit .st { font-weight: 600; font-size: 13px; }
+  .search-hit .ss { color: var(--muted); font-size: 11.5px; }
   @media (max-width: 1020px) {
     .counters { grid-template-columns: repeat(2, 1fr); }
     .layout, .grid-2 { grid-template-columns: 1fr; }
@@ -224,6 +247,7 @@
     <button data-tab="rules">Filters &amp; Rules</button>
     <button data-tab="learn">Trust &amp; Learn</button>
     <button data-tab="handoff">Gemini Handoff</button>
+    <button class="btn" onclick="openSearch()" title="Quick Search (Ctrl+K)" style="padding:5px 10px;font-size:12px">Search <span style="opacity:.65">⌘K</span></button>
   </nav>
 </header>
 
@@ -534,6 +558,12 @@
 </main>
 
 <div class="toast" id="toast"></div>
+<div class="search-backdrop hidden" id="search-modal" onclick="if(event.target===this) closeSearch()">
+  <div class="search-modal">
+    <input type="text" id="global-search-input" placeholder="Search emails, bookings, deliverables, templates, FAQs, notes..." oninput="renderSearchResults()" />
+    <div class="search-results" id="global-search-results"></div>
+  </div>
+</div>
 
 <script>
 let STATE = null;
@@ -704,14 +734,14 @@ function render() {
   const plWrap = document.getElementById('pipeline-list');
   const bks = STATE.bookings || [];
   plWrap.innerHTML = bks.length
-    ? `<table><thead><tr><th>Client</th><th>Event Date</th><th>Service</th><th>Value</th><th>Stage</th><th>Notes</th></tr></thead><tbody>${bks.map(b => `
+    ? `<table><thead><tr><th>Client</th><th>Event Date</th><th>Service</th><th>Value</th><th>Stage</th><th>Draft</th></tr></thead><tbody>${bks.map(b => `
         <tr>
           <td><strong>${esc(b.client_name)}</strong><div class="kv" style="margin:0">${esc(b.email)}</div></td>
           <td>${esc(b.event_date || 'TBD')}</td>
-          <td>${esc(b.service)}</td>
+          <td>${esc(b.service)}<div class="kv" style="margin:0">${esc(b.notes || '')}</div></td>
           <td>${esc(b.value)}</td>
           <td><select onchange="moveBookingStage('${esc(b.id)}', this.value)" style="background:#0b0d11;color:#f2f4f8;border:1px solid rgba(255,255,255,0.12);border-radius:6px;padding:4px 6px">${stages.map(s => `<option value="${esc(s.id)}" ${s.id === b.stage ? 'selected' : ''}>${esc(s.label)}</option>`).join('')}</select></td>
-          <td>${esc(b.notes || '')}</td>
+          <td><button class="btn" onclick="copyBookingFollowup('${esc(b.id)}')">Copy Draft</button></td>
         </tr>`).join('')}</tbody></table>`
     : '<div class="kv">No leads or bookings tracked yet. Click + Add Booking or + Track Lead on any Inbox tile.</div>';
 
@@ -1117,6 +1147,64 @@ document.querySelectorAll('#tabs button').forEach(btn => {
       document.getElementById('tab-' + t).classList.toggle('hidden', t !== btn.dataset.tab);
     });
   };
+});
+
+function copyBookingFollowup(id) {
+  const b = (STATE.bookings || []).find(x => x.id === id);
+  if (!b) return;
+  const first = (b.client_name || 'there').split(/[\s&]+/)[0];
+  let body = '';
+  if (b.stage === 'contract_sent') {
+    body = `Hey ${first}!\n\nJust checking in to see if you had any questions on the contract or retainer for ${b.event_date || 'your date'}. Happy to hop on a quick call if anything comes up!\n\n${STATE.sign_off}`;
+  } else if (b.stage === 'inquiry') {
+    body = `Hey ${first}!\n\nThanks so much for reaching out about ${b.service || 'your wedding'}! I'd love to hear more about your day and send over package details — are you free for a quick call this week?\n\n${STATE.sign_off}`;
+  } else if (b.stage === 'editing') {
+    body = `Hey ${first}!\n\nQuick update — your film is currently in the edit and coming together nicely! I'll send over a preview as soon as it's ready.\n\n${STATE.sign_off}`;
+  } else {
+    body = `Hey ${first}!\n\nJust following up on ${b.service || 'your project'} — let me know if there's anything else I can help with!\n\n${STATE.sign_off}`;
+  }
+  copyText(body, `Copied ${b.stage.replace('_', ' ')} draft for ${first}`);
+}
+function openSearch() {
+  document.getElementById('search-modal').classList.remove('hidden');
+  const inp = document.getElementById('global-search-input');
+  inp.value = '';
+  inp.focus();
+  renderSearchResults();
+}
+function closeSearch() {
+  document.getElementById('search-modal').classList.add('hidden');
+}
+function renderSearchResults() {
+  if (!STATE) return;
+  const q = (document.getElementById('global-search-input').value || '').trim().toLowerCase();
+  const hits = [];
+  (STATE.bookings || []).forEach(b => hits.push({ kind: 'Pipeline', title: b.client_name, sub: `${b.stage} · ${b.service} ${b.value}`, tab: 'pipeline' }));
+  (STATE.deliverables || []).forEach(d => hits.push({ kind: 'Deliverable', title: d.client_name, sub: `${d.status} · ${d.project}`, tab: 'pipeline' }));
+  (STATE.templates || []).forEach(t => hits.push({ kind: 'Template', title: t.name, sub: t.scenario, tab: 'templates' }));
+  ((STATE.knowledge || {}).faqs || []).forEach(f => hits.push({ kind: 'FAQ', title: f.topic, sub: f.question, tab: 'improve' }));
+  ((STATE.knowledge || {}).pricing || []).forEach(p => hits.push({ kind: 'Pricing', title: p.name, sub: p.value || p.recommended_range, tab: 'improve' }));
+  (STATE.review_notes || []).forEach(n => hits.push({ kind: 'Review Note', title: n.note, sub: n.category, tab: 'improve' }));
+  (STATE.emails || []).forEach(e => hits.push({ kind: 'Email', title: e.subject, sub: e.sender, tab: 'inbox', emailId: e.message_id }));
+
+  const filtered = (q ? hits.filter(h => (h.title + ' ' + h.sub + ' ' + h.kind).toLowerCase().includes(q)) : hits).slice(0, 14);
+  const out = document.getElementById('global-search-results');
+  out.innerHTML = filtered.length
+    ? filtered.map(h => `<div class="search-hit" onclick="jumpSearchHit('${esc(h.tab)}','${esc(h.emailId || '')}')"><div><div class="st">${esc(h.title)}</div><div class="ss">${esc(h.sub)}</div></div><span class="chip active">${esc(h.kind)}</span></div>`).join('')
+    : '<div class="kv" style="padding:12px">No matches found.</div>';
+}
+function jumpSearchHit(tab, emailId) {
+  closeSearch();
+  if (emailId) {
+    INBOX_FILTER = 'all';
+    SELECTED_ID = emailId;
+  }
+  jumpToTab(tab);
+  render();
+}
+document.addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openSearch(); }
+  if (e.key === 'Escape') closeSearch();
 });
 
 document.querySelectorAll('#inbox-filters .pill').forEach(pill => {
