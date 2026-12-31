@@ -64,7 +64,7 @@ def read_events(*, limit: int = 50, path: Path | None = None) -> list[dict[str, 
 def summarize_events(*, path: Path | None = None) -> dict[str, Any]:
     events = read_events(limit=500, path=path)
     by_kind = Counter(e.get("kind", "unknown") for e in events)
-    by_class = Counter(e.get("classification", "") for e in events if e.get("classification"))
+    by_class = Counter(str(e.get("classification", "")).upper() for e in events if e.get("classification"))
     saved = sum(1 for e in events if e.get("tokens_saved"))
     return {
         "total": len(events),
