@@ -31,10 +31,19 @@ def load_career_pulse(*, pipeline_root: Path | None = None) -> dict[str, Any]:
     inter = _read_json(int_path)
 
     replies = 0
+    recent_replies: list[dict[str, str]] = []
     if isinstance(rep, dict):
         for key in ("replies", "events", "observations", "messages"):
             if isinstance(rep.get(key), list):
-                replies = len(rep[key])
+                rows = rep[key]
+                replies = len(rows)
+                for row in rows[:5]:
+                    if isinstance(row, dict):
+                        recent_replies.append({
+                            "company": str(row.get("company") or row.get("sender") or row.get("from") or "—")[:60],
+                            "subject": str(row.get("subject") or row.get("title") or "—")[:90],
+                            "status": str(row.get("classification") or row.get("status") or "reply")[:30],
+                        })
                 break
         if not replies and isinstance(rep.get("summary"), dict):
             replies = int(rep["summary"].get("total", 0) or 0)
@@ -42,10 +51,19 @@ def load_career_pulse(*, pipeline_root: Path | None = None) -> dict[str, Any]:
         replies = len(rep)
 
     interviews = 0
+    recent_interviews: list[dict[str, str]] = []
     if isinstance(inter, dict):
         for key in ("interviews", "requests", "items"):
             if isinstance(inter.get(key), list):
-                interviews = len(inter[key])
+                rows = inter[key]
+                interviews = len(rows)
+                for row in rows[:5]:
+                    if isinstance(row, dict):
+                        recent_interviews.append({
+                            "company": str(row.get("company") or row.get("sender") or "—")[:60],
+                            "subject": str(row.get("subject") or row.get("role") or "—")[:90],
+                            "status": str(row.get("status") or "interview")[:30],
+                        })
                 break
     elif isinstance(inter, list):
         interviews = len(inter)
@@ -57,6 +75,8 @@ def load_career_pulse(*, pipeline_root: Path | None = None) -> dict[str, Any]:
         "has_interview_report": int_path.is_file(),
         "replies": replies,
         "interviews": interviews,
+        "recent_replies": recent_replies,
+        "recent_interviews": recent_interviews,
         "summary": (
             f"Connected (read-only): {interviews} interview request(s), {replies} reply event(s)."
             if (rep_path.is_file() or int_path.is_file())

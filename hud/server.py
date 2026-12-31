@@ -450,6 +450,32 @@ class HudHandler(BaseHTTPRequestHandler):
             self._send_json({"ok": True, "path": str(out), "markdown": md, "state": build_state()})
             return
 
+        if parsed.path == "/api/weekly-review/run":
+            emails = _load_emails()
+            gaps = sync.detect_knowledge_gaps(emails)
+            proposed = learner.propose_from_feedback()
+            promo_events = promotion.evaluate()
+            digest_path = digest.write_digest(emails)
+            handoff_path = gmail_filters.write_gemini_handoff()
+            audit.log_event(
+                kind="weekly_review",
+                detail=f"emails={len(emails)} gaps={len(gaps)} proposed={len(proposed)} promo_events={len(promo_events)}",
+            )
+            self._send_json({
+                "ok": True,
+                "summary": {
+                    "emails": len(emails),
+                    "gaps": len(gaps),
+                    "proposed": len(proposed),
+                    "promo_events": len(promo_events),
+                    "digest_path": str(digest_path),
+                    "handoff_path": str(handoff_path),
+                },
+                "markdown": digest_path.read_text(encoding="utf-8"),
+                "state": build_state(),
+            })
+            return
+
         if parsed.path == "/api/export-handoff":
             out = gmail_filters.write_gemini_handoff()
             audit.log_event(kind="export", detail=f"exported {out.name}")

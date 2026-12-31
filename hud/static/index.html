@@ -337,6 +337,7 @@
     <div class="card">
       <h2>Career Pipeline Bridge (Read-Only · c:\Scripts\Pipeline)</h2>
       <div class="kv" id="career-pulse-summary">Checking read-only Pipeline connection...</div>
+      <div id="career-pulse-rows"></div>
     </div>
   </section>
 
@@ -354,7 +355,10 @@
     <div class="card">
       <h2>
         Weekly Review / Audit Digest (All Arms)
-        <button class="btn gold" onclick="generateDigest()">Generate Digest</button>
+        <span style="display:flex;gap:8px">
+          <button class="btn" onclick="runWeeklyReview()">Run Full Weekly Review</button>
+          <button class="btn gold" onclick="generateDigest()">Generate Digest</button>
+        </span>
       </h2>
       <div class="kv">Pulls inbox triage, confirmed knowledge, voice profile, booking pipeline, hygiene proposals, open review notes, and career bridge status into <code>data/weekly_audit.md</code>.</div>
       <pre id="digest-preview" class="hidden"></pre>
@@ -766,6 +770,10 @@ function render() {
     : '<div class="kv">No deliverables tracked yet.</div>';
   const cp = STATE.career_pulse || {};
   document.getElementById('career-pulse-summary').textContent = cp.summary || 'Not connected.';
+  const cRows = [...(cp.recent_interviews || []), ...(cp.recent_replies || [])];
+  document.getElementById('career-pulse-rows').innerHTML = cRows.length
+    ? `<table><thead><tr><th>Company / From</th><th>Subject / Role</th><th>Status</th></tr></thead><tbody>${cRows.map(r => `<tr><td>${esc(r.company)}</td><td>${esc(r.subject)}</td><td><span class="chip active">${esc(r.status)}</span></td></tr>`).join('')}</tbody></table>`
+    : '';
 
   // General review notes (Improve tab)
   const rnl = document.getElementById('review-notes-list');
@@ -1123,6 +1131,16 @@ async function createDeliverable() {
 async function blockDomain(domain) {
   const res = await api('/api/hygiene/block-domain', {domain});
   if (res.ok) { STATE = res.state; render(); toast(`Blocked ${domain}`); }
+}
+async function runWeeklyReview() {
+  const res = await api('/api/weekly-review/run', {});
+  if (res.ok) {
+    const el = document.getElementById('digest-preview');
+    el.textContent = res.markdown;
+    el.classList.remove('hidden');
+    STATE = res.state; render();
+    toast(`Weekly review done: ${res.summary.gaps} gap(s), ${res.summary.proposed} rule(s)`);
+  }
 }
 async function generateDigest() {
   const res = await api('/api/digest/generate', {});

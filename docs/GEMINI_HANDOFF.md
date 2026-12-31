@@ -1,6 +1,6 @@
 # Gemini Personal Agent Handoff — Luke Porter Films Gmail Assistant
 
-Generated from `LukesStuff` HUD on **2026-12-30 21:31**.
+Generated from `LukesStuff` HUD on **2026-12-30 21:36**.
 Paste or upload this file to your **Gemini Personal Agent** in the Google Gemini app to sync the latest zero-token filters, triage gate, and rules.
 
 ---
@@ -114,6 +114,9 @@ Only **confirmed** items from the HUD **Improve** tab appear here. Unconfirmed `
 - **What markets are we targeting?** → Wealthy. Ideally we need to nail niches that cater to really wealthy people that just see me as an add-on to their event. They spent a lot of money and they want it captured. We offer high end Cinematic video of luxury events. But we also want to maybe offer Theater performance filming, or dog films, or other weird niches that really only exist for wealthy clientelle.
 - **Do you offer payment plans beyond the initial retainer and final balance?** → Yes, very flexible on payment.
 - **What is your cancellation or date-reschedule policy?** → Just don't be unreasonable.
+- **What is your standard policy & shipping cost when mailing a ~500 GB raw footage SSD?** → Client pays shipping + SSD at cost. But also Included in top package
+- **What short instructions do you want to send clients who ask how to share their wedding film on Instagram?** → We'll probably be using SmugMug instead of Dropbox (unlimited storage). So SmugMug Download instructions so they can upload the video directly, or share vimeo link.
+- **How many years do you keep raw wedding footage archived after delivery (Marisa asked ~2.5 yrs later)?** → 1 year at best. 6 month is usually a safe bet.
 
 ---
 
