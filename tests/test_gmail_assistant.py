@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from gmail_assistant import audit, feedback, gmail_filters, knowledge, learner, ledger, promotion, trust
+from gmail_assistant import audit, feedback, gmail_filters, knowledge, learner, ledger, promotion, style_learner, trust
 from gmail_assistant.sample_data import SAMPLE_EMAILS
 from gmail_assistant.triage import (
     NEW_INQUIRY,
@@ -206,6 +206,49 @@ class TestLearningAndPromotionLoop(unittest.TestCase):
             summary = audit.summarize_events(path=ap)
             self.assertEqual(summary["total"], 2)
             self.assertEqual(summary["tokens_saved"], 1)
+
+    def test_style_learner_tracks_edits_and_voice_profile(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            slp = Path(td) / "sent_style_log.jsonl"
+            tp = Path(td) / "templates.json"
+            style_learner.save_templates(style_learner.default_templates(), tp)
+
+            entry = style_learner.record_sent_example(
+                scenario="NEW_INQUIRY",
+                template_id="tpl-new-inquiry",
+                subject="Re: June 2027 Wedding",
+                draft_text="Hi Elena! I would love to help with your wedding.\n\nThanks so much!\n\nxLuke",
+                sent_text="Hey Elena! So excited for you two — June 19 works great! Let's hop on a quick call this week.\n\nThanks so much!\n\nxLuke",
+                note="Shorter, warmer, mention date right away",
+                path=slp,
+                templates_path=tp,
+            )
+            self.assertTrue(entry["edited"])
+            self.assertGreater(entry["edit_pct"], 0.0)
+            self.assertEqual(entry["features"]["greeting"], "Hey")
+            self.assertTrue(entry["features"]["has_xluke_signoff"])
+
+            prof = style_learner.compute_voice_profile(path=slp)
+            self.assertEqual(prof["count"], 1)
+            self.assertEqual(prof["preferred_greeting"], "Hey")
+            self.assertEqual(prof["xluke_signoff_rate"], 100.0)
+            self.assertIn("Shorter, warmer, mention date right away", prof["notes"])
+
+            tpls = style_learner.load_templates(tp)
+            inq = next(t for t in tpls if t["id"] == "tpl-new-inquiry")
+            self.assertEqual(inq["uses"], 1)
+
+            md_path = gmail_filters.write_gemini_handoff(
+                Path(td) / "GEMINI_HANDOFF.md",
+                base=Path(td) / "fb",
+                trust_path=Path(td) / "trust.json",
+                knowledge_path=Path(td) / "knowledge.json",
+                templates_path=tp,
+                sent_log_path=slp,
+            )
+            text = md_path.read_text(encoding="utf-8")
+            self.assertIn("Learned Voice Profile", text)
+            self.assertIn("Shorter, warmer, mention date right away", text)
 
 
 if __name__ == "__main__":

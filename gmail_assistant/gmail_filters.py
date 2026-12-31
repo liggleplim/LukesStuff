@@ -4,7 +4,7 @@ from __future__ import annotations
 from datetime import datetime
 from pathlib import Path
 
-from gmail_assistant import feedback, knowledge, promotion
+from gmail_assistant import feedback, knowledge, promotion, style_learner
 from gmail_assistant.config import (
     AUTO_REPLY_SUBJECTS,
     AUTOMATED_PREFIXES,
@@ -115,6 +115,8 @@ def render_gemini_handoff_md(
     base: Path | None = None,
     trust_path: Path | None = None,
     knowledge_path: Path | None = None,
+    templates_path: Path | None = None,
+    sent_log_path: Path | None = None,
 ) -> str:
     """Render the complete markdown handoff to paste/upload back to the Gemini Personal Agent."""
     now = datetime.now().strftime("%Y-%m-%d %H:%M")
@@ -127,6 +129,21 @@ def render_gemini_handoff_md(
         if promotion.is_live(r["id"], base=base)
     ]
     confirmed = knowledge.confirmed_summary(knowledge_path)
+    voice_prof = style_learner.compute_voice_profile(path=sent_log_path)
+    templates = [t for t in style_learner.load_templates(templates_path) if t.get("status") == "active"]
+    tpl_lines = (
+        "\n\n".join(
+            f"#### {t['name']} (`{t['scenario']}`)\n```text\n{t['body']}\n```"
+            for t in templates
+        )
+        if templates
+        else "*(No active templates yet.)*"
+    )
+    voice_note_lines = (
+        "\n".join(f"- {n}" for n in voice_prof.get("notes", []))
+        if voice_prof.get("notes")
+        else "- *(Log sent replies in the HUD **Templates** tab to teach voice edits over time.)*"
+    )
 
     pricing_lines = (
         "\n".join(
@@ -240,7 +257,23 @@ Only **confirmed** items from the HUD **Improve** tab appear here. Unconfirmed `
 
 ---
 
-## 6. What Changed From the Previous Audit
+## 6. Learned Voice Profile & Approved Templates
+
+* **Sent replies analyzed:** {voice_prof['count']}
+* **Preferred greeting:** `{voice_prof['preferred_greeting']}`
+* **Average length:** {voice_prof['avg_words']} words / {voice_prof['avg_sentences']} sentences
+* **Average edit distance from drafts:** {voice_prof['avg_edit_pct']}%
+* **`xLuke` sign-off rate:** {voice_prof['xluke_signoff_rate']}%
+
+### Recent Style Notes
+{voice_note_lines}
+
+### Approved Templates
+{tpl_lines}
+
+---
+
+## 7. What Changed From the Previous Audit
 1. **Self-sent exclusion added:** `-from:lukeoporter@gmail.com -from:lukeporterfilms@gmail.com` (fixes the Oct 12 job-application self-send false triggers).
 2. **Ongoing thread allowlist added:** `label:Client-Inquiries` ensures follow-up replies from real clients never get missed.
 3. **Past-client keywords added:** `footage`, `film`, `gallery`, `quote`, `estimate`, `elopement`.
@@ -256,11 +289,19 @@ def write_gemini_handoff(
     base: Path | None = None,
     trust_path: Path | None = None,
     knowledge_path: Path | None = None,
+    templates_path: Path | None = None,
+    sent_log_path: Path | None = None,
 ) -> Path:
     target = Path(output_path) if output_path else (DOCS_DIR / "GEMINI_HANDOFF.md")
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(
-        render_gemini_handoff_md(base=base, trust_path=trust_path, knowledge_path=knowledge_path),
+        render_gemini_handoff_md(
+            base=base,
+            trust_path=trust_path,
+            knowledge_path=knowledge_path,
+            templates_path=templates_path,
+            sent_log_path=sent_log_path,
+        ),
         encoding="utf-8",
     )
     return target

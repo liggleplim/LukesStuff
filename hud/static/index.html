@@ -182,6 +182,7 @@
   <nav id="tabs">
     <button data-tab="inbox" class="active">Inbox</button>
     <button data-tab="improve">Improve <span class="badge-count" id="improve-badge">0</span></button>
+    <button data-tab="templates">Templates &amp; Voice</button>
     <button data-tab="rules">Filters &amp; Rules</button>
     <button data-tab="learn">Trust &amp; Learn</button>
     <button data-tab="handoff">Gemini Handoff</button>
@@ -267,7 +268,62 @@
     </div>
   </section>
 
-  <!-- TAB 3: FILTERS & RULES -->
+  <!-- TAB 3: TEMPLATES & VOICE -->
+  <section id="tab-templates" class="hidden">
+    <div class="card">
+      <h2>Learned Voice Profile (from your real sent emails)</h2>
+      <div class="counters" style="grid-template-columns:repeat(4,1fr);margin-bottom:0">
+        <div class="kpi"><div class="num" id="vp-count">0</div><div class="lbl">Sent Replies Logged</div></div>
+        <div class="kpi gold"><div class="num" id="vp-greet">Hey</div><div class="lbl">Preferred Greeting</div></div>
+        <div class="kpi blue"><div class="num" id="vp-words">0</div><div class="lbl">Avg Words</div></div>
+        <div class="kpi green"><div class="num" id="vp-edit">0%</div><div class="lbl">Avg Draft Edit</div></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Learn from a Sent Email (Draft vs. What You Actually Sent)</h2>
+      <div class="grid-2" style="gap:10px;margin-bottom:8px">
+        <input type="text" id="sl-subject" placeholder="Subject (optional)" />
+        <input type="text" id="sl-note" placeholder="What did you change or prefer? (e.g. 'More casual, mention call')" />
+      </div>
+      <div class="grid-2" style="gap:10px">
+        <div>
+          <div class="kv">Original draft / template (optional)</div>
+          <textarea id="sl-draft" rows="4" placeholder="Paste the AI draft if you edited it..."></textarea>
+        </div>
+        <div>
+          <div class="kv">What you actually sent (required)</div>
+          <textarea id="sl-sent" rows="4" placeholder="Paste your actual sent reply..."></textarea>
+        </div>
+      </div>
+      <div class="btn-row">
+        <button class="btn gold" onclick="recordSentStyle()">Log Sent Reply &amp; Learn Style</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>
+        Email Templates
+        <button class="btn" onclick="document.getElementById('new-tpl-form').classList.toggle('hidden')">+ Add Template</button>
+      </h2>
+      <div id="new-tpl-form" class="improve-item hidden">
+        <div class="grid-2" style="gap:8px">
+          <input type="text" id="nt-name" placeholder="Template name" />
+          <input type="text" id="nt-scenario" placeholder="Scenario (NEW_INQUIRY / REAL_CLIENT_THREAD)" value="NEW_INQUIRY" />
+        </div>
+        <textarea id="nt-body" rows="4" placeholder="Template body..." style="margin-top:8px"></textarea>
+        <div class="btn-row"><button class="btn gold" onclick="createTemplate()">Save Template</button></div>
+      </div>
+      <div id="template-list"></div>
+    </div>
+
+    <div class="card">
+      <h2>Recent Style Lessons</h2>
+      <div id="sent-log-list"></div>
+    </div>
+  </section>
+
+  <!-- TAB 4: FILTERS & RULES -->
   <section id="tab-rules" class="hidden">
     <div class="card">
       <h2>
@@ -475,6 +531,35 @@ function render() {
     ? `<table><thead><tr><th>Time</th><th>Kind</th><th>Detail</th></tr></thead><tbody>${events.map(e => `<tr><td>${esc(e.ts)}</td><td><span class="chip active">${esc(e.kind)}</span></td><td>${esc(e.detail || e.subject || e.classification)}</td></tr>`).join('')}</tbody></table>`
     : '<div class="kv">No audit events recorded yet. Actions you take in the HUD log here automatically for your next review.</div>';
 
+  // Templates & Voice
+  const vp = STATE.voice_profile || {};
+  document.getElementById('vp-count').textContent = vp.count || 0;
+  document.getElementById('vp-greet').textContent = vp.preferred_greeting || 'Hey';
+  document.getElementById('vp-words').textContent = vp.avg_words || 0;
+  document.getElementById('vp-edit').textContent = (vp.avg_edit_pct || 0) + '%';
+
+  const tl = document.getElementById('template-list');
+  tl.innerHTML = (STATE.templates || []).map(t => `
+    <div class="improve-item">
+      <div class="improve-head">
+        <strong>${esc(t.name)} <span class="chip active">${esc(t.scenario)}</span></strong>
+        <span class="kv" style="margin:0">used ${t.uses || 0}×</span>
+      </div>
+      <textarea id="tb-${esc(t.id)}" rows="4">${esc(t.body)}</textarea>
+      <div class="btn-row">
+        <button class="btn ok" onclick="saveTemplate('${esc(t.id)}','${esc(t.name)}','${esc(t.scenario)}','${esc(t.subject_hint || '')}')">Save Template</button>
+        <button class="btn" onclick="copyText(document.getElementById('tb-${esc(t.id)}').value, 'Template copied')">Copy</button>
+        <button class="btn" onclick="useAsDraft('${esc(t.id)}')">Use in Draft Diff</button>
+      </div>
+    </div>
+  `).join('');
+
+  const sll = document.getElementById('sent-log-list');
+  const sents = STATE.sent_examples || [];
+  sll.innerHTML = sents.length
+    ? `<table><thead><tr><th>Time</th><th>Subject</th><th>Words / Sent</th><th>Edit %</th><th>Note</th></tr></thead><tbody>${sents.map(s => `<tr><td>${esc(s.ts)}</td><td>${esc(s.subject || '(custom)')}</td><td>${(s.features||{}).word_count||0}w / ${(s.features||{}).sentence_count||0}s</td><td>${s.edit_pct}%</td><td>${esc(s.note || '—')}</td></tr>`).join('')}</tbody></table>`
+    : '<div class="kv">No sent replies logged yet. Paste any reply you edit or send above to teach your voice.</div>';
+
   // Filters & Rules
   document.getElementById('work-query').textContent = STATE.filters.work_query;
   document.getElementById('personal-query').textContent = STATE.filters.personal_query;
@@ -602,6 +687,50 @@ async function saveTrust() {
   });
   if (res.ok) { STATE = res.state; render(); toast('Trust lists saved'); }
 }
+async function saveTemplate(id, name, scenario, subject_hint) {
+  const res = await api('/api/templates/save', {
+    id, name, scenario, subject_hint, body: document.getElementById('tb-' + id).value
+  });
+  if (res.ok) { STATE = res.state; render(); toast(`Saved template: ${name}`); }
+}
+async function createTemplate() {
+  const name = document.getElementById('nt-name').value.trim();
+  const body = document.getElementById('nt-body').value.trim();
+  if (!name || !body) return;
+  const res = await api('/api/templates/save', {
+    name, scenario: document.getElementById('nt-scenario').value.trim() || 'REAL_CLIENT_THREAD', body
+  });
+  if (res.ok) {
+    document.getElementById('nt-name').value = '';
+    document.getElementById('nt-body').value = '';
+    document.getElementById('new-tpl-form').classList.add('hidden');
+    STATE = res.state; render(); toast(`Added template: ${name}`);
+  }
+}
+function useAsDraft(id) {
+  const val = document.getElementById('tb-' + id).value;
+  document.getElementById('sl-draft').value = val;
+  document.getElementById('sl-sent').focus();
+  toast('Loaded template into Draft box');
+}
+async function recordSentStyle() {
+  const sent_text = document.getElementById('sl-sent').value.trim();
+  if (!sent_text) { toast('Paste your sent reply first'); return; }
+  const res = await api('/api/style/record', {
+    subject: document.getElementById('sl-subject').value.trim(),
+    note: document.getElementById('sl-note').value.trim(),
+    draft_text: document.getElementById('sl-draft').value,
+    sent_text,
+  });
+  if (res.ok) {
+    document.getElementById('sl-subject').value = '';
+    document.getElementById('sl-note').value = '';
+    document.getElementById('sl-draft').value = '';
+    document.getElementById('sl-sent').value = '';
+    STATE = res.state; render();
+    toast(`Learned style (${res.entry.edit_pct}% edited)`);
+  }
+}
 async function exportHandoff() {
   const res = await api('/api/export-handoff', {});
   if (res.ok) { STATE = res.state; render(); toast('Exported docs/GEMINI_HANDOFF.md'); }
@@ -611,7 +740,7 @@ document.querySelectorAll('#tabs button').forEach(btn => {
   btn.onclick = () => {
     document.querySelectorAll('#tabs button').forEach(b => b.classList.remove('active'));
     btn.classList.add('active');
-    ['inbox', 'improve', 'rules', 'learn', 'handoff'].forEach(t => {
+    ['inbox', 'improve', 'templates', 'rules', 'learn', 'handoff'].forEach(t => {
       document.getElementById('tab-' + t).classList.toggle('hidden', t !== btn.dataset.tab);
     });
   };

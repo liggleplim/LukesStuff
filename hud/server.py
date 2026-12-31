@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from gmail_assistant import audit, feedback, gmail_filters, knowledge, learner, promotion, trust  # noqa: E402
+from gmail_assistant import audit, feedback, gmail_filters, knowledge, learner, promotion, style_learner, trust  # noqa: E402
 from gmail_assistant.config import OWN_ACCOUNTS, SIGN_OFF  # noqa: E402
 from gmail_assistant.sample_data import SAMPLE_EMAILS  # noqa: E402
 from gmail_assistant.triage import EmailMeta, triage_email  # noqa: E402
@@ -108,6 +108,9 @@ def build_state() -> dict[str, Any]:
     k_stats = knowledge.completion_stats()
     audit_events = audit.read_events(limit=40)
     audit_summary = audit.summarize_events()
+    templates = style_learner.load_templates()
+    voice_profile = style_learner.compute_voice_profile()
+    sent_examples = style_learner.load_sent_examples(limit=20)
 
     return {
         "counts": {**counts, "needs_review": k_stats["needs_review"], "knowledge_confirmed": k_stats["confirmed"]},
@@ -120,6 +123,9 @@ def build_state() -> dict[str, Any]:
         "trust": trust_cfg,
         "knowledge": k_data,
         "knowledge_stats": k_stats,
+        "templates": templates,
+        "voice_profile": voice_profile,
+        "sent_examples": sent_examples,
         "audit": {"events": audit_events, "summary": audit_summary},
         "submissions_count": len(feedback.submissions()),
         "filters": {
@@ -292,6 +298,40 @@ class HudHandler(BaseHTTPRequestHandler):
                 return
             knowledge.add_open_question(prompt, source=str(body.get("source", "manual")))
             self._send_json({"ok": True, "state": build_state()})
+            return
+
+        if parsed.path == "/api/templates/save":
+            style_learner.upsert_template(
+                template_id=str(body.get("id", "")),
+                name=str(body.get("name", "")).strip() or "Custom Template",
+                scenario=str(body.get("scenario", "REAL_CLIENT_THREAD")),
+                subject_hint=str(body.get("subject_hint", "")),
+                body=str(body.get("body", "")),
+                status=str(body.get("status", "active")),
+            )
+            audit.log_event(kind="template", detail=f"saved template: {body.get('name', body.get('id', ''))}")
+            self._send_json({"ok": True, "state": build_state()})
+            return
+
+        if parsed.path == "/api/style/record":
+            sent_text = str(body.get("sent_text", "")).strip()
+            if not sent_text:
+                self._send_json({"ok": False, "error": "sent_text required"}, HTTPStatus.BAD_REQUEST)
+                return
+            entry = style_learner.record_sent_example(
+                scenario=str(body.get("scenario", "custom")),
+                template_id=str(body.get("template_id", "")),
+                subject=str(body.get("subject", "")),
+                draft_text=str(body.get("draft_text", "")),
+                sent_text=sent_text,
+                note=str(body.get("note", "")),
+            )
+            audit.log_event(
+                kind="style_learn",
+                subject=entry["subject"],
+                detail=f"logged sent reply ({entry['edit_pct']}% edited, {entry['features']['word_count']} words)",
+            )
+            self._send_json({"ok": True, "entry": entry, "state": build_state()})
             return
 
         if parsed.path == "/api/export-handoff":
