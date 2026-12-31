@@ -344,8 +344,14 @@ class HudHandler(BaseHTTPRequestHandler):
 
 
 def serve(host: str = "127.0.0.1", port: int = 8787, open_browser: bool = False) -> None:
-    server = ThreadingHTTPServer((host, port), HudHandler)
     url = f"http://{host}:{port}"
+    try:
+        server = ThreadingHTTPServer((host, port), HudHandler)
+    except OSError:
+        print(f"Luke's HUD is already running at {url}")
+        if open_browser:
+            webbrowser.open(url)
+        return
     print(f"Luke's Personal & Freelance HUD running at {url}  (Ctrl+C to stop)")
     if open_browser:
         webbrowser.open(url)
