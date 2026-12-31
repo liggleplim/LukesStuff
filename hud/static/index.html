@@ -6,133 +6,165 @@
 <title>Luke's HUD — Personal &amp; Freelance</title>
 <style>
   :root {
-    --bg: #0f1115;
-    --panel: #171a21;
-    --panel-2: #1e222b;
-    --border: #2a303c;
-    --text: #eef1f5;
-    --muted: #8d96a8;
-    --gold: #e5b64c;
-    --gold-dim: rgba(229, 182, 76, 0.14);
-    --green: #3ecf8e;
-    --green-dim: rgba(62, 207, 142, 0.14);
-    --blue: #58a6ff;
-    --blue-dim: rgba(88, 166, 255, 0.14);
-    --red: #f26d6d;
-    --red-dim: rgba(242, 109, 109, 0.14);
-    --gray-dim: rgba(141, 150, 168, 0.14);
-    --radius: 10px;
+    --bg: #0b0d12;
+    --panel: rgba(20, 23, 31, 0.9);
+    --panel-2: rgba(28, 32, 43, 0.92);
+    --border: rgba(255, 255, 255, 0.08);
+    --border-gold: rgba(232, 184, 75, 0.42);
+    --text: #f2f4f8;
+    --muted: #939db0;
+    --gold: #e8b84b;
+    --gold-glow: rgba(232, 184, 75, 0.28);
+    --gold-dim: rgba(232, 184, 75, 0.13);
+    --green: #42d392;
+    --green-glow: rgba(66, 211, 146, 0.24);
+    --green-dim: rgba(66, 211, 146, 0.13);
+    --blue: #5ea9ff;
+    --blue-glow: rgba(94, 169, 255, 0.24);
+    --blue-dim: rgba(94, 169, 255, 0.13);
+    --red: #f27070;
+    --red-dim: rgba(242, 112, 112, 0.13);
+    --gray-dim: rgba(147, 157, 176, 0.13);
+    --radius: 12px;
   }
   * { box-sizing: border-box; }
   body {
     margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    background: var(--bg); color: var(--text); font-size: 14px; line-height: 1.45;
+    background:
+      radial-gradient(900px 420px at 14% -8%, rgba(232, 184, 75, 0.11), transparent 62%),
+      radial-gradient(760px 380px at 88% -6%, rgba(94, 169, 255, 0.08), transparent 60%),
+      radial-gradient(640px 420px at 50% 108%, rgba(66, 211, 146, 0.05), transparent 60%),
+      var(--bg);
+    color: var(--text); font-size: 14px; line-height: 1.45; min-height: 100vh;
   }
   header {
     display: flex; align-items: center; justify-content: space-between;
-    padding: 16px 24px; border-bottom: 1px solid var(--border); background: var(--panel);
+    padding: 15px 24px; border-bottom: 1px solid var(--border);
+    background: rgba(15, 17, 24, 0.82); backdrop-filter: blur(12px);
     position: sticky; top: 0; z-index: 10;
   }
   .brand { display: flex; align-items: center; gap: 12px; }
-  .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 10px var(--gold); }
-  .brand h1 { margin: 0; font-size: 16px; font-weight: 650; letter-spacing: 0.2px; }
+  .dot {
+    width: 11px; height: 11px; border-radius: 50%; background: var(--gold);
+    box-shadow: 0 0 10px var(--gold), 0 0 22px var(--gold-glow);
+  }
+  .brand h1 { margin: 0; font-size: 16px; font-weight: 650; letter-spacing: 0.2px; text-shadow: 0 0 18px rgba(232, 184, 75, 0.22); }
   .brand span { color: var(--muted); font-size: 12px; }
-  nav { display: flex; gap: 6px; }
+  nav { display: flex; gap: 6px; flex-wrap: wrap; }
   nav button {
     background: transparent; color: var(--muted); border: 1px solid transparent;
-    padding: 7px 14px; border-radius: 8px; cursor: pointer; font-weight: 550; font-size: 13px;
+    padding: 7px 14px; border-radius: 9px; cursor: pointer; font-weight: 550; font-size: 13px;
+    transition: all 0.16s ease;
   }
   nav button:hover { color: var(--text); background: var(--panel-2); }
-  nav button.active { color: var(--gold); background: var(--gold-dim); border-color: rgba(229,182,76,0.35); }
-  main { max-width: 1280px; margin: 0 auto; padding: 20px 24px 48px; }
-  .counters {
-    display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 20px;
+  nav button.active {
+    color: var(--gold); background: var(--gold-dim); border-color: var(--border-gold);
+    box-shadow: 0 0 16px rgba(232, 184, 75, 0.16);
   }
+  .badge-count {
+    display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 999px;
+    font-size: 10.5px; background: var(--gold); color: #111318; font-weight: 700;
+    box-shadow: 0 0 10px var(--gold-glow);
+  }
+  main { max-width: 1300px; margin: 0 auto; padding: 20px 24px 56px; }
+  .counters { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin-bottom: 20px; }
   .kpi {
     background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius);
-    padding: 14px 16px;
+    padding: 14px 16px; box-shadow: 0 8px 26px rgba(0, 0, 0, 0.28);
   }
-  .kpi .num { font-size: 28px; font-weight: 700; line-height: 1.1; }
-  .kpi .lbl { color: var(--muted); font-size: 12px; margin-top: 4px; text-transform: uppercase; letter-spacing: 0.5px; }
-  .kpi.gold .num { color: var(--gold); }
-  .kpi.green .num { color: var(--green); }
-  .kpi.blue .num { color: var(--blue); }
+  .kpi .num { font-size: 27px; font-weight: 700; line-height: 1.1; }
+  .kpi .lbl { color: var(--muted); font-size: 11px; margin-top: 5px; text-transform: uppercase; letter-spacing: 0.55px; }
+  .kpi.gold .num { color: var(--gold); text-shadow: 0 0 18px var(--gold-glow); }
+  .kpi.green .num { color: var(--green); text-shadow: 0 0 18px var(--green-glow); }
+  .kpi.blue .num { color: var(--blue); text-shadow: 0 0 18px var(--blue-glow); }
   .banner {
-    background: var(--gold-dim); border: 1px solid rgba(229,182,76,0.35); color: var(--gold);
-    border-radius: 8px; padding: 8px 12px; font-size: 12px; margin-bottom: 16px;
+    background: var(--gold-dim); border: 1px solid var(--border-gold); color: var(--gold);
+    border-radius: 9px; padding: 9px 13px; font-size: 12px; margin-bottom: 16px;
+    box-shadow: 0 0 20px rgba(232, 184, 75, 0.08);
   }
   .layout { display: grid; grid-template-columns: 1.45fr 1fr; gap: 16px; align-items: start; }
   .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
   .tile {
     background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius);
-    padding: 14px; cursor: pointer; transition: border-color 0.15s, transform 0.12s;
+    padding: 14px; cursor: pointer; transition: border-color 0.16s, transform 0.14s, box-shadow 0.16s;
   }
-  .tile:hover { border-color: #465066; transform: translateY(-1px); }
-  .tile.selected { border-color: var(--gold); box-shadow: 0 0 0 1px rgba(229,182,76,0.35); }
+  .tile:hover { border-color: rgba(232, 184, 75, 0.35); transform: translateY(-1px); box-shadow: 0 8px 24px rgba(0,0,0,0.35); }
+  .tile.selected { border-color: var(--gold); box-shadow: 0 0 0 1px rgba(232,184,75,0.45), 0 0 26px rgba(232,184,75,0.16); }
   .tile.dim { opacity: 0.62; }
   .tile-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; }
   .chip {
-    font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; letter-spacing: 0.3px;
+    font-size: 10.5px; font-weight: 650; padding: 2px 8px; border-radius: 999px; letter-spacing: 0.3px;
     display: inline-block;
   }
-  .chip.NEW_INQUIRY { color: var(--gold); background: var(--gold-dim); }
-  .chip.REAL_CLIENT_THREAD { color: var(--green); background: var(--green-dim); }
-  .chip.VENDOR_PITCH_NOISE { color: var(--red); background: var(--red-dim); }
+  .chip.NEW_INQUIRY, .chip.needs_review, .chip.proposed, .chip.open { color: var(--gold); background: var(--gold-dim); }
+  .chip.REAL_CLIENT_THREAD, .chip.confirmed, .chip.live, .chip.answered { color: var(--green); background: var(--green-dim); }
+  .chip.VENDOR_PITCH_NOISE, .chip.rejected { color: var(--red); background: var(--red-dim); }
   .chip.OTHER { color: var(--muted); background: var(--gray-dim); }
-  .chip.live { color: var(--green); background: var(--green-dim); }
-  .chip.proposed { color: var(--gold); background: var(--gold-dim); }
   .chip.active { color: var(--blue); background: var(--blue-dim); }
-  .chip.rejected { color: var(--red); background: var(--red-dim); }
   .tile h3 { margin: 0 0 4px; font-size: 14px; font-weight: 600; }
   .tile .meta { color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .detail {
     background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius);
-    padding: 18px; position: sticky; top: 84px;
+    padding: 18px; position: sticky; top: 82px; box-shadow: 0 10px 32px rgba(0, 0, 0, 0.36);
   }
   .detail h2 { margin: 8px 0 6px; font-size: 16px; }
-  .kv { color: var(--muted); font-size: 12px; margin-bottom: 10px; }
+  .kv { color: var(--muted); font-size: 12px; margin-bottom: 8px; }
   .kv strong { color: var(--text); }
   .snippet {
-    background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px;
-    padding: 12px; margin: 12px 0; font-size: 13px; color: #d5dae3;
+    background: rgba(11, 13, 18, 0.7); border: 1px solid var(--border); border-radius: 9px;
+    padding: 12px; margin: 12px 0; font-size: 13px; color: #dbe0ea;
   }
   .reasons { margin: 8px 0 14px; padding-left: 18px; color: var(--muted); font-size: 12.5px; }
   .btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
   button.btn {
     border: 1px solid var(--border); background: var(--panel-2); color: var(--text);
-    padding: 8px 12px; border-radius: 8px; cursor: pointer; font-size: 12.5px; font-weight: 600;
+    padding: 7px 12px; border-radius: 8px; cursor: pointer; font-size: 12.5px; font-weight: 600;
+    transition: all 0.14s ease;
   }
-  button.btn:hover { border-color: #4b556b; }
-  button.btn.gold { background: var(--gold); color: #121417; border-color: var(--gold); }
-  button.btn.gold:hover { filter: brightness(1.06); }
-  button.btn.danger { color: var(--red); border-color: rgba(242,109,109,0.4); background: var(--red-dim); }
-  button.btn.ok { color: var(--green); border-color: rgba(62,207,142,0.4); background: var(--green-dim); }
+  button.btn:hover { border-color: rgba(255,255,255,0.24); }
+  button.btn.gold {
+    background: var(--gold); color: #111318; border-color: var(--gold);
+    box-shadow: 0 0 18px rgba(232, 184, 75, 0.25);
+  }
+  button.btn.gold:hover { filter: brightness(1.07); box-shadow: 0 0 24px rgba(232, 184, 75, 0.38); }
+  button.btn.danger { color: var(--red); border-color: rgba(242,112,112,0.4); background: var(--red-dim); }
+  button.btn.ok { color: var(--green); border-color: rgba(66,211,146,0.4); background: var(--green-dim); }
   .card {
     background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius);
-    padding: 16px 18px; margin-bottom: 14px;
+    padding: 16px 18px; margin-bottom: 14px; box-shadow: 0 8px 28px rgba(0, 0, 0, 0.28);
   }
-  .card h2 { margin: 0 0 10px; font-size: 15px; display: flex; justify-content: space-between; align-items: center; }
+  .card h2 { margin: 0 0 10px; font-size: 15px; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
   pre {
-    background: #0b0d11; border: 1px solid var(--border); border-radius: 8px;
+    background: rgba(8, 10, 14, 0.9); border: 1px solid var(--border); border-radius: 9px;
     padding: 12px; overflow-x: auto; white-space: pre-wrap; word-break: break-word;
-    font-size: 12px; color: #cdd6e5; margin: 8px 0 0;
+    font-size: 12px; color: #cfd8e8; margin: 8px 0 0;
   }
-  table { width: 100%; border-collapse: collapse; font-size: 13px; }
-  th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--border); }
+  table { width: 100%; border-collapse: collapse; font-size: 12.8px; }
+  th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
   th { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.4px; }
   textarea, input[type="text"] {
-    width: 100%; background: #0b0d11; color: var(--text); border: 1px solid var(--border);
+    width: 100%; background: rgba(8, 10, 14, 0.85); color: var(--text); border: 1px solid var(--border);
     border-radius: 8px; padding: 8px 10px; font-family: inherit; font-size: 12.5px;
   }
+  textarea:focus, input[type="text"]:focus { outline: none; border-color: var(--gold); box-shadow: 0 0 12px rgba(232,184,75,0.18); }
+  .improve-item {
+    background: rgba(11, 13, 18, 0.55); border: 1px solid var(--border); border-radius: 10px;
+    padding: 12px 14px; margin-bottom: 10px;
+  }
+  .improve-item.needs_review, .improve-item.open { border-color: rgba(232, 184, 75, 0.3); }
+  .improve-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 6px; }
+  .progress-wrap { height: 8px; background: rgba(255,255,255,0.06); border-radius: 999px; overflow: hidden; margin: 8px 0 4px; }
+  .progress-bar { height: 100%; background: linear-gradient(90deg, var(--gold), var(--green)); box-shadow: 0 0 14px var(--gold-glow); transition: width 0.25s ease; }
   .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
   .hidden { display: none; }
   .toast {
     position: fixed; bottom: 20px; right: 20px; background: var(--panel-2); color: var(--text);
-    border: 1px solid var(--gold); padding: 10px 14px; border-radius: 8px; font-size: 13px;
-    box-shadow: 0 8px 24px rgba(0,0,0,0.45); opacity: 0; transition: opacity 0.2s; pointer-events: none;
+    border: 1px solid var(--gold); padding: 10px 14px; border-radius: 9px; font-size: 13px;
+    box-shadow: 0 0 24px rgba(232,184,75,0.22), 0 8px 24px rgba(0,0,0,0.45);
+    opacity: 0; transition: opacity 0.2s; pointer-events: none;
   }
   .toast.show { opacity: 1; }
-  @media (max-width: 900px) {
+  @media (max-width: 1020px) {
     .counters { grid-template-columns: repeat(2, 1fr); }
     .layout, .grid-2 { grid-template-columns: 1fr; }
   }
@@ -144,13 +176,14 @@
     <div class="dot"></div>
     <div>
       <h1>Luke's HUD</h1>
-      <span>Personal &amp; Freelance Home Base · Gmail Assistant v0.1</span>
+      <span>Personal &amp; Freelance Home Base · Gmail Assistant v0.2</span>
     </div>
   </div>
   <nav id="tabs">
     <button data-tab="inbox" class="active">Inbox</button>
+    <button data-tab="improve">Improve <span class="badge-count" id="improve-badge">0</span></button>
     <button data-tab="rules">Filters &amp; Rules</button>
-    <button data-tab="learn">Learn</button>
+    <button data-tab="learn">Trust &amp; Learn</button>
     <button data-tab="handoff">Gemini Handoff</button>
   </nav>
 </header>
@@ -160,6 +193,7 @@
     <div class="kpi gold"><div class="num" id="k-new">0</div><div class="lbl">New Inquiries</div></div>
     <div class="kpi green"><div class="num" id="k-ongoing">0</div><div class="lbl">Ongoing Threads</div></div>
     <div class="kpi blue"><div class="num" id="k-saved">0</div><div class="lbl">Blocked / 0 Tokens</div></div>
+    <div class="kpi gold"><div class="num" id="k-review">0</div><div class="lbl">Needs Your Input</div></div>
     <div class="kpi"><div class="num" id="k-points">0</div><div class="lbl">Improvement Points</div></div>
   </div>
 
@@ -175,7 +209,65 @@
     </div>
   </section>
 
-  <!-- TAB 2: FILTERS & RULES -->
+  <!-- TAB 2: IMPROVE (Executive Assistant Knowledge Builder) -->
+  <section id="tab-improve" class="hidden">
+    <div class="card">
+      <h2>
+        Assistant Knowledge Progress
+        <span class="kv" style="margin:0" id="k-progress-text">0 / 0 confirmed</span>
+      </h2>
+      <div class="progress-wrap"><div class="progress-bar" id="k-progress-bar" style="width:0%"></div></div>
+      <div class="kv">Recommended starting ranges &amp; answers are pre-filled as <strong>needs_review</strong>. Only <strong>confirmed</strong> items are exported to <code>docs/GEMINI_HANDOFF.md</code> so Gemini never quotes an unapproved price or policy.</div>
+    </div>
+
+    <div class="card">
+      <h2>Open Prompts for Luke</h2>
+      <div id="open-questions"></div>
+      <div style="display:flex;gap:8px;margin-top:10px">
+        <input type="text" id="new-q-prompt" placeholder="Add a reminder question to answer later..." />
+        <button class="btn" onclick="addQuestion()">+ Add Prompt</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>
+        Pricing &amp; Packages Sheet (Recommended Ranges)
+        <button class="btn" onclick="showNewPkg()">+ Add Package</button>
+      </h2>
+      <div id="pricing-list"></div>
+      <div id="new-pkg-form" class="improve-item hidden" style="margin-top:10px">
+        <div class="grid-2" style="gap:8px">
+          <input type="text" id="np-name" placeholder="Package name" />
+          <input type="text" id="np-value" placeholder="Price or range (e.g. $3,200 - $4,200)" />
+        </div>
+        <input type="text" id="np-inc" placeholder="What's included" style="margin-top:8px" />
+        <div class="btn-row"><button class="btn gold" onclick="createPkg()">Save Package</button></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>
+        FAQ &amp; Policy Snippets
+        <button class="btn" onclick="showNewFaq()">+ Add FAQ</button>
+      </h2>
+      <div id="faq-list"></div>
+      <div id="new-faq-form" class="improve-item hidden" style="margin-top:10px">
+        <div class="grid-2" style="gap:8px">
+          <input type="text" id="nf-topic" placeholder="Topic (e.g. Music Licensing)" />
+          <input type="text" id="nf-q" placeholder="Common client question" />
+        </div>
+        <textarea id="nf-a" rows="2" placeholder="Your approved answer" style="margin-top:8px"></textarea>
+        <div class="btn-row"><button class="btn gold" onclick="createFaq()">Save FAQ</button></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Recent Review / Audit Log</h2>
+      <div id="audit-list"></div>
+    </div>
+  </section>
+
+  <!-- TAB 3: FILTERS & RULES -->
   <section id="tab-rules" class="hidden">
     <div class="card">
       <h2>
@@ -200,7 +292,7 @@
     </div>
   </section>
 
-  <!-- TAB 3: LEARN -->
+  <!-- TAB 4: TRUST & LEARN -->
   <section id="tab-learn" class="hidden">
     <div class="card">
       <h2>
@@ -229,7 +321,7 @@
     <button class="btn gold" onclick="saveTrust()">Save Trust Lists</button>
   </section>
 
-  <!-- TAB 4: GEMINI HANDOFF -->
+  <!-- TAB 5: GEMINI HANDOFF -->
   <section id="tab-handoff" class="hidden">
     <div class="card">
       <h2>
@@ -256,15 +348,12 @@ function toast(msg) {
   el.classList.add('show');
   setTimeout(() => el.classList.remove('show'), 2200);
 }
-
 function copyText(text, label) {
   navigator.clipboard.writeText(text).then(() => toast(label || 'Copied'));
 }
-
 function esc(s) {
   return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
-
 async function api(path, body) {
   const res = await fetch(path, body ? {
     method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)
@@ -277,10 +366,14 @@ function render() {
   document.getElementById('k-new').textContent = STATE.counts.new_inquiry;
   document.getElementById('k-ongoing').textContent = STATE.counts.ongoing_thread;
   document.getElementById('k-saved').textContent = STATE.counts.tokens_saved;
+  document.getElementById('k-review').textContent = STATE.counts.needs_review;
   document.getElementById('k-points').textContent = STATE.counts.points;
+  const badge = document.getElementById('improve-badge');
+  badge.textContent = STATE.counts.needs_review;
+  badge.classList.toggle('hidden', STATE.counts.needs_review === 0);
   document.getElementById('sample-banner').classList.toggle('hidden', !STATE.using_sample_data);
 
-  // Tiles
+  // Inbox tiles
   const tiles = document.getElementById('email-tiles');
   tiles.innerHTML = '';
   STATE.emails.forEach(em => {
@@ -323,6 +416,65 @@ function render() {
     `;
   }
 
+  // Improve tab
+  const ks = STATE.knowledge_stats;
+  const pct = ks.total ? Math.round((ks.confirmed / ks.total) * 100) : 0;
+  document.getElementById('k-progress-text').textContent = `${ks.confirmed} / ${ks.total} confirmed (${pct}%)`;
+  document.getElementById('k-progress-bar').style.width = `${pct}%`;
+
+  const oq = document.getElementById('open-questions');
+  oq.innerHTML = (STATE.knowledge.open_questions || []).map(q => `
+    <div class="improve-item ${esc(q.status)}">
+      <div class="improve-head">
+        <strong>${esc(q.prompt)}</strong>
+        <span class="chip ${esc(q.status)}">${esc(q.status)}</span>
+      </div>
+      ${(q.options || []).length ? `<div class="btn-row" style="margin:6px 0 8px">${q.options.map(o => `<button class="btn" onclick="answerQ('${esc(q.id)}', '${esc(o)}')">${esc(o)}</button>`).join('')}</div>` : ''}
+      <div style="display:flex;gap:8px">
+        <input type="text" id="ans-${esc(q.id)}" value="${esc(q.answer || '')}" placeholder="Type your answer..." />
+        <button class="btn ok" onclick="answerQ('${esc(q.id)}', document.getElementById('ans-${esc(q.id)}').value)">Save</button>
+      </div>
+    </div>
+  `).join('');
+
+  const pl = document.getElementById('pricing-list');
+  pl.innerHTML = (STATE.knowledge.pricing || []).map(p => `
+    <div class="improve-item ${esc(p.status)}">
+      <div class="improve-head">
+        <strong>${esc(p.name)}</strong>
+        <span class="chip ${esc(p.status)}">${esc(p.status)}</span>
+      </div>
+      <div class="kv">Recommended: <strong>${esc(p.recommended_range || 'custom')}</strong></div>
+      <div class="grid-2" style="gap:8px">
+        <input type="text" id="pv-${esc(p.id)}" value="${esc(p.value || p.recommended_range || '')}" placeholder="Your price / range" />
+        <input type="text" id="pi-${esc(p.id)}" value="${esc(p.includes || '')}" placeholder="Included deliverables" />
+      </div>
+      <div class="btn-row">
+        <button class="btn ok" onclick="savePkg('${esc(p.id)}','${esc(p.name)}','${esc(p.recommended_range)}')">Confirm &amp; Save</button>
+      </div>
+    </div>
+  `).join('');
+
+  const fl = document.getElementById('faq-list');
+  fl.innerHTML = (STATE.knowledge.faqs || []).map(f => `
+    <div class="improve-item ${esc(f.status)}">
+      <div class="improve-head">
+        <strong>${esc(f.topic)} — ${esc(f.question)}</strong>
+        <span class="chip ${esc(f.status)}">${esc(f.status)}</span>
+      </div>
+      <textarea id="fa-${esc(f.id)}" rows="2">${esc(f.answer || f.recommended_answer || '')}</textarea>
+      <div class="btn-row">
+        <button class="btn ok" onclick="saveFaq('${esc(f.id)}','${esc(f.topic)}','${esc(f.question)}','${esc(f.recommended_answer)}')">Confirm &amp; Save</button>
+      </div>
+    </div>
+  `).join('');
+
+  const al = document.getElementById('audit-list');
+  const events = (STATE.audit && STATE.audit.events) || [];
+  al.innerHTML = events.length
+    ? `<table><thead><tr><th>Time</th><th>Kind</th><th>Detail</th></tr></thead><tbody>${events.map(e => `<tr><td>${esc(e.ts)}</td><td><span class="chip active">${esc(e.kind)}</span></td><td>${esc(e.detail || e.subject || e.classification)}</td></tr>`).join('')}</tbody></table>`
+    : '<div class="kv">No audit events recorded yet. Actions you take in the HUD log here automatically for your next review.</div>';
+
   // Filters & Rules
   document.getElementById('work-query').textContent = STATE.filters.work_query;
   document.getElementById('personal-query').textContent = STATE.filters.personal_query;
@@ -349,7 +501,7 @@ function render() {
       </tbody></table>`;
   }
 
-  // Learn
+  // Trust & Learn
   document.getElementById('sub-count').textContent = STATE.submissions_count;
   document.getElementById('prop-count').textContent = STATE.proposals.length;
   document.getElementById('blocked-domains').value = (STATE.trust.blocked_domains || []).join('\n');
@@ -371,22 +523,75 @@ async function sendFeedback(label, updateTrust) {
   });
   if (res.ok) { STATE = res.state; render(); toast(`Saved as ${label} (+${res.submission.points} pts)`); }
 }
-
+async function answerQ(id, answer) {
+  const res = await api('/api/knowledge/answer', {id, answer});
+  if (res.ok) { STATE = res.state; render(); toast('Prompt answered'); }
+}
+async function addQuestion() {
+  const el = document.getElementById('new-q-prompt');
+  if (!el.value.trim()) return;
+  const res = await api('/api/knowledge/question', {prompt: el.value.trim()});
+  if (res.ok) { el.value = ''; STATE = res.state; render(); toast('Prompt added'); }
+}
+async function savePkg(id, name, recommended_range) {
+  const res = await api('/api/knowledge/pricing', {
+    id, name, recommended_range,
+    value: document.getElementById('pv-' + id).value,
+    includes: document.getElementById('pi-' + id).value,
+    status: 'confirmed',
+  });
+  if (res.ok) { STATE = res.state; render(); toast(`Confirmed ${name}`); }
+}
+function showNewPkg() { document.getElementById('new-pkg-form').classList.toggle('hidden'); }
+async function createPkg() {
+  const name = document.getElementById('np-name').value.trim();
+  if (!name) return;
+  const res = await api('/api/knowledge/pricing', {
+    name, value: document.getElementById('np-value').value, includes: document.getElementById('np-inc').value, status: 'confirmed'
+  });
+  if (res.ok) {
+    document.getElementById('np-name').value = '';
+    document.getElementById('np-value').value = '';
+    document.getElementById('np-inc').value = '';
+    document.getElementById('new-pkg-form').classList.add('hidden');
+    STATE = res.state; render(); toast(`Added ${name}`);
+  }
+}
+async function saveFaq(id, topic, question, recommended_answer) {
+  const res = await api('/api/knowledge/faq', {
+    id, topic, question, recommended_answer,
+    answer: document.getElementById('fa-' + id).value,
+    status: 'confirmed',
+  });
+  if (res.ok) { STATE = res.state; render(); toast(`Confirmed ${topic}`); }
+}
+function showNewFaq() { document.getElementById('new-faq-form').classList.toggle('hidden'); }
+async function createFaq() {
+  const topic = document.getElementById('nf-topic').value.trim();
+  if (!topic) return;
+  const res = await api('/api/knowledge/faq', {
+    topic, question: document.getElementById('nf-q').value, answer: document.getElementById('nf-a').value, status: 'confirmed'
+  });
+  if (res.ok) {
+    document.getElementById('nf-topic').value = '';
+    document.getElementById('nf-q').value = '';
+    document.getElementById('nf-a').value = '';
+    document.getElementById('new-faq-form').classList.add('hidden');
+    STATE = res.state; render(); toast(`Added FAQ: ${topic}`);
+  }
+}
 async function runLearner() {
   const res = await api('/api/learn', {});
   if (res.ok) { STATE = res.state; render(); toast(`Learner done: ${res.proposed} proposal(s)`); }
 }
-
 async function setProp(id, status) {
   const res = await api('/api/proposal/status', {id, status});
   if (res.ok) { STATE = res.state; render(); toast(`Rule set to ${status}`); }
 }
-
 async function togglePause() {
   const res = await api('/api/promotion/pause', {paused: !STATE.promotion_paused});
   if (res.ok) { STATE = res.state; render(); toast(res.promotion_paused ? 'Promotions paused' : 'Promotions resumed'); }
 }
-
 async function saveTrust() {
   const lines = id => document.getElementById(id).value.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
   const res = await api('/api/trust', {
@@ -397,7 +602,6 @@ async function saveTrust() {
   });
   if (res.ok) { STATE = res.state; render(); toast('Trust lists saved'); }
 }
-
 async function exportHandoff() {
   const res = await api('/api/export-handoff', {});
   if (res.ok) { STATE = res.state; render(); toast('Exported docs/GEMINI_HANDOFF.md'); }
@@ -407,7 +611,7 @@ document.querySelectorAll('#tabs button').forEach(btn => {
   btn.onclick = () => {
     document.querySelectorAll('#tabs button').forEach(b => b.classList.remove('active'));
     btn.classList.add('active');
-    ['inbox', 'rules', 'learn', 'handoff'].forEach(t => {
+    ['inbox', 'improve', 'rules', 'learn', 'handoff'].forEach(t => {
       document.getElementById('tab-' + t).classList.toggle('hidden', t !== btn.dataset.tab);
     });
   };

@@ -4,7 +4,7 @@ from __future__ import annotations
 from datetime import datetime
 from pathlib import Path
 
-from gmail_assistant import feedback, promotion
+from gmail_assistant import feedback, knowledge, promotion
 from gmail_assistant.config import (
     AUTO_REPLY_SUBJECTS,
     AUTOMATED_PREFIXES,
@@ -110,7 +110,12 @@ def build_system_prompt() -> str:
     )
 
 
-def render_gemini_handoff_md(*, base: Path | None = None, trust_path: Path | None = None) -> str:
+def render_gemini_handoff_md(
+    *,
+    base: Path | None = None,
+    trust_path: Path | None = None,
+    knowledge_path: Path | None = None,
+) -> str:
     """Render the complete markdown handoff to paste/upload back to the Gemini Personal Agent."""
     now = datetime.now().strftime("%Y-%m-%d %H:%M")
     work_q = build_work_trigger_query(base=base, trust_path=trust_path)
@@ -121,6 +126,29 @@ def render_gemini_handoff_md(*, base: Path | None = None, trust_path: Path | Non
         r for r in feedback.active_rules(base=base)
         if promotion.is_live(r["id"], base=base)
     ]
+    confirmed = knowledge.confirmed_summary(knowledge_path)
+
+    pricing_lines = (
+        "\n".join(
+            f"- **{p['name']}**: {p.get('value') or p.get('recommended_range')} — {p.get('includes', '')}".rstrip(" — ")
+            for p in confirmed["pricing"]
+        )
+        if confirmed["pricing"]
+        else "- *(No confirmed pricing yet — review the recommended ranges in the HUD **Improve** tab before Gemini quotes prices.)*"
+    )
+    faq_lines = (
+        "\n".join(
+            f"- **{f['topic']}**: {f.get('answer') or f.get('recommended_answer')}"
+            for f in confirmed["faqs"]
+        )
+        if confirmed["faqs"]
+        else "- *(No confirmed FAQs yet — confirm answers in the HUD **Improve** tab.)*"
+    )
+    ans_lines = (
+        "\n".join(f"- **{q['prompt']}** → {q['answer']}" for q in confirmed["answers"])
+        if confirmed["answers"]
+        else "- *(No answered prompts yet.)*"
+    )
 
     rule_lines = (
         "\n".join(f"- **{r['name']}** → `{r['target_label']}` (`match`: `{r['match']}`)" for r in live_rules)
@@ -197,7 +225,22 @@ Keep these paused (or delete them) so only the two active actions above run:
 
 ---
 
-## 5. What Changed From the Previous Audit
+## 5. Confirmed Studio Knowledge (Safe for Drafts)
+
+Only **confirmed** items from the HUD **Improve** tab appear here. Unconfirmed `needs_review` items are intentionally withheld.
+
+### Pricing & Packages
+{pricing_lines}
+
+### FAQ & Policies
+{faq_lines}
+
+### Answered Assistant Prompts
+{ans_lines}
+
+---
+
+## 6. What Changed From the Previous Audit
 1. **Self-sent exclusion added:** `-from:lukeoporter@gmail.com -from:lukeporterfilms@gmail.com` (fixes the Oct 12 job-application self-send false triggers).
 2. **Ongoing thread allowlist added:** `label:Client-Inquiries` ensures follow-up replies from real clients never get missed.
 3. **Past-client keywords added:** `footage`, `film`, `gallery`, `quote`, `estimate`, `elopement`.
@@ -212,8 +255,12 @@ def write_gemini_handoff(
     *,
     base: Path | None = None,
     trust_path: Path | None = None,
+    knowledge_path: Path | None = None,
 ) -> Path:
     target = Path(output_path) if output_path else (DOCS_DIR / "GEMINI_HANDOFF.md")
     target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(render_gemini_handoff_md(base=base, trust_path=trust_path), encoding="utf-8")
+    target.write_text(
+        render_gemini_handoff_md(base=base, trust_path=trust_path, knowledge_path=knowledge_path),
+        encoding="utf-8",
+    )
     return target

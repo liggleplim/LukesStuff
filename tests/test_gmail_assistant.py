@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from gmail_assistant import feedback, gmail_filters, learner, ledger, promotion, trust
+from gmail_assistant import audit, feedback, gmail_filters, knowledge, learner, ledger, promotion, trust
 from gmail_assistant.sample_data import SAMPLE_EMAILS
 from gmail_assistant.triage import (
     NEW_INQUIRY,
@@ -160,6 +160,7 @@ class TestLearningAndPromotionLoop(unittest.TestCase):
                 Path(td) / "GEMINI_HANDOFF.md",
                 base=Path(td) / "fb",
                 trust_path=Path(td) / "trust.json",
+                knowledge_path=Path(td) / "knowledge.json",
             )
             text = md_path.read_text(encoding="utf-8")
             self.assertIn("-from:lukeoporter@gmail.com", text)
@@ -168,6 +169,43 @@ class TestLearningAndPromotionLoop(unittest.TestCase):
             self.assertIn("label:Client-Inquiries", text)
             self.assertIn("xLuke", text)
             self.assertIn("VENDOR_PITCH_NOISE", text)
+            # Unconfirmed default pricing must NOT appear in live handoff
+            self.assertNotIn("$2,800 - $3,800", text)
+
+    def test_knowledge_confirmation_flows_to_handoff_and_audit_logs(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            kp = Path(td) / "knowledge.json"
+            ap = Path(td) / "audit.jsonl"
+            stats_before = knowledge.completion_stats(kp)
+            self.assertGreater(stats_before["needs_review"], 0)
+
+            knowledge.upsert_pricing(
+                item_id="pkg-essential",
+                name="Essential Wedding Film",
+                value="$3,200 - $4,000",
+                includes="8 hrs coverage + highlight film",
+                status="confirmed",
+                path=kp,
+            )
+            knowledge.answer_question("q-share-pricing", "Quote starting ranges", path=kp)
+            stats_after = knowledge.completion_stats(kp)
+            self.assertEqual(stats_after["confirmed"], 2)
+
+            md_path = gmail_filters.write_gemini_handoff(
+                Path(td) / "GEMINI_HANDOFF.md",
+                base=Path(td) / "fb",
+                trust_path=Path(td) / "trust.json",
+                knowledge_path=kp,
+            )
+            text = md_path.read_text(encoding="utf-8")
+            self.assertIn("$3,200 - $4,000", text)
+            self.assertIn("Quote starting ranges", text)
+
+            audit.log_event(kind="triage", message_id="m1", classification=NEW_INQUIRY, tokens_saved=False, path=ap)
+            audit.log_event(kind="triage", message_id="m2", classification=OTHER, tokens_saved=True, path=ap)
+            summary = audit.summarize_events(path=ap)
+            self.assertEqual(summary["total"], 2)
+            self.assertEqual(summary["tokens_saved"], 1)
 
 
 if __name__ == "__main__":

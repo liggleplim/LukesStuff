@@ -1,6 +1,6 @@
 # Gemini Personal Agent Handoff — Luke Porter Films Gmail Assistant
 
-Generated from `LukesStuff` HUD on **2026-12-30 20:25**.
+Generated from `LukesStuff` HUD on **2026-12-30 20:34**.
 Paste or upload this file to your **Gemini Personal Agent** in the Google Gemini app to sync the latest zero-token filters, triage gate, and rules.
 
 ---
@@ -85,7 +85,22 @@ Keep these paused (or delete them) so only the two active actions above run:
 
 ---
 
-## 5. What Changed From the Previous Audit
+## 5. Confirmed Studio Knowledge (Safe for Drafts)
+
+Only **confirmed** items from the HUD **Improve** tab appear here. Unconfirmed `needs_review` items are intentionally withheld.
+
+### Pricing & Packages
+- *(No confirmed pricing yet — review the recommended ranges in the HUD **Improve** tab before Gemini quotes prices.)*
+
+### FAQ & Policies
+- *(No confirmed FAQs yet — confirm answers in the HUD **Improve** tab.)*
+
+### Answered Assistant Prompts
+- *(No answered prompts yet.)*
+
+---
+
+## 6. What Changed From the Previous Audit
 1. **Self-sent exclusion added:** `-from:lukeoporter@gmail.com -from:lukeporterfilms@gmail.com` (fixes the Oct 12 job-application self-send false triggers).
 2. **Ongoing thread allowlist added:** `label:Client-Inquiries` ensures follow-up replies from real clients never get missed.
 3. **Past-client keywords added:** `footage`, `film`, `gallery`, `quote`, `estimate`, `elopement`.

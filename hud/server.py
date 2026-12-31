@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from gmail_assistant import feedback, gmail_filters, learner, promotion, trust  # noqa: E402
+from gmail_assistant import audit, feedback, gmail_filters, knowledge, learner, promotion, trust  # noqa: E402
 from gmail_assistant.config import OWN_ACCOUNTS, SIGN_OFF  # noqa: E402
 from gmail_assistant.sample_data import SAMPLE_EMAILS  # noqa: E402
 from gmail_assistant.triage import EmailMeta, triage_email  # noqa: E402
@@ -104,8 +104,13 @@ def build_state() -> dict[str, Any]:
             "promo_reason": ps.get("reason", ""),
         })
 
+    k_data = knowledge.load_knowledge()
+    k_stats = knowledge.completion_stats()
+    audit_events = audit.read_events(limit=40)
+    audit_summary = audit.summarize_events()
+
     return {
-        "counts": counts,
+        "counts": {**counts, "needs_review": k_stats["needs_review"], "knowledge_confirmed": k_stats["confirmed"]},
         "accounts": list(OWN_ACCOUNTS),
         "sign_off": SIGN_OFF,
         "using_sample_data": not (ROOT / "data" / "emails.json").exists(),
@@ -113,6 +118,9 @@ def build_state() -> dict[str, Any]:
         "proposals": enriched_proposals,
         "promotion_paused": promotion.is_paused(),
         "trust": trust_cfg,
+        "knowledge": k_data,
+        "knowledge_stats": k_stats,
+        "audit": {"events": audit_events, "summary": audit_summary},
         "submissions_count": len(feedback.submissions()),
         "filters": {
             "work_query": gmail_filters.build_work_trigger_query(),
@@ -192,6 +200,14 @@ class HudHandler(BaseHTTPRequestHandler):
                     cfg["known_client_addresses"] = sorted(set(cfg.get("known_client_addresses", [])) | {addr})
                 trust.save_trust_config(cfg)
             events = promotion.evaluate()
+            audit.log_event(
+                kind="feedback",
+                message_id=doc["message_id"],
+                sender=doc["sender"],
+                subject=doc["subject"],
+                classification=label,
+                detail=f"labeled {label} (predicted {doc['predicted_label'] or 'none'})",
+            )
             self._send_json({"ok": True, "submission": doc, "events": events, "state": build_state()})
             return
 
@@ -232,8 +248,55 @@ class HudHandler(BaseHTTPRequestHandler):
             self._send_json({"ok": True, "state": build_state()})
             return
 
+        if parsed.path == "/api/knowledge/pricing":
+            knowledge.upsert_pricing(
+                item_id=str(body.get("id", "")),
+                name=str(body.get("name", "")).strip() or "Custom Package",
+                value=str(body.get("value", "")),
+                recommended_range=str(body.get("recommended_range", "")),
+                includes=str(body.get("includes", "")),
+                status=str(body.get("status", "confirmed")),
+            )
+            audit.log_event(kind="knowledge", detail=f"pricing updated: {body.get('name', body.get('id', ''))}")
+            self._send_json({"ok": True, "state": build_state()})
+            return
+
+        if parsed.path == "/api/knowledge/faq":
+            knowledge.upsert_faq(
+                item_id=str(body.get("id", "")),
+                topic=str(body.get("topic", "")).strip() or "General",
+                question=str(body.get("question", "")),
+                answer=str(body.get("answer", "")),
+                recommended_answer=str(body.get("recommended_answer", "")),
+                status=str(body.get("status", "confirmed")),
+            )
+            audit.log_event(kind="knowledge", detail=f"faq updated: {body.get('topic', body.get('id', ''))}")
+            self._send_json({"ok": True, "state": build_state()})
+            return
+
+        if parsed.path == "/api/knowledge/answer":
+            qid = str(body.get("id", "")).strip()
+            ans = str(body.get("answer", "")).strip()
+            if not qid:
+                self._send_json({"ok": False, "error": "id required"}, HTTPStatus.BAD_REQUEST)
+                return
+            knowledge.answer_question(qid, ans)
+            audit.log_event(kind="knowledge", detail=f"answered prompt {qid}")
+            self._send_json({"ok": True, "state": build_state()})
+            return
+
+        if parsed.path == "/api/knowledge/question":
+            prompt = str(body.get("prompt", "")).strip()
+            if not prompt:
+                self._send_json({"ok": False, "error": "prompt required"}, HTTPStatus.BAD_REQUEST)
+                return
+            knowledge.add_open_question(prompt, source=str(body.get("source", "manual")))
+            self._send_json({"ok": True, "state": build_state()})
+            return
+
         if parsed.path == "/api/export-handoff":
             out = gmail_filters.write_gemini_handoff()
+            audit.log_event(kind="export", detail=f"exported {out.name}")
             self._send_json({"ok": True, "path": str(out), "state": build_state()})
             return
 
