@@ -289,6 +289,31 @@
       </div>
       <div id="pipeline-list"></div>
     </div>
+
+    <div class="card">
+      <h2>
+        Deliverables &amp; Archive Tracker
+        <button class="btn" onclick="document.getElementById('new-dlv-form').classList.toggle('hidden')">+ Add Deliverable</button>
+      </h2>
+      <div class="kv">Tracks gallery/raw-footage links, drive locations, and expiry dates so past-client requests take seconds to answer.</div>
+      <div id="new-dlv-form" class="improve-item hidden">
+        <div class="grid-2" style="gap:8px">
+          <input type="text" id="nd-client" placeholder="Client name" />
+          <input type="text" id="nd-project" placeholder="Project (e.g. Full Wedding + Raw)" />
+          <input type="text" id="nd-drive" placeholder="Drive location (e.g. Archive / 2026 / Name)" />
+          <input type="text" id="nd-link" placeholder="Delivery link (optional)" />
+          <input type="text" id="nd-exp" placeholder="Link expiry (YYYY-MM-DD)" />
+          <input type="text" id="nd-notes" placeholder="Notes" />
+        </div>
+        <div class="btn-row"><button class="btn gold" onclick="createDeliverable()">Save Deliverable</button></div>
+      </div>
+      <div id="deliverables-list"></div>
+    </div>
+
+    <div class="card">
+      <h2>Career Pipeline Bridge (Read-Only · c:\Scripts\Pipeline)</h2>
+      <div class="kv" id="career-pulse-summary">Checking read-only Pipeline connection...</div>
+    </div>
   </section>
 
   <!-- TAB 3: IMPROVE (Executive Assistant Knowledge Builder) -->
@@ -696,6 +721,22 @@ function render() {
   document.getElementById('k-progress-text').textContent = `${ks.confirmed} / ${ks.total} confirmed (${pct}%)`;
   document.getElementById('k-progress-bar').style.width = `${pct}%`;
 
+  // Deliverables & Archive Tracker + Career Bridge (Pipeline tab)
+  const dlvs = STATE.deliverables || [];
+  document.getElementById('deliverables-list').innerHTML = dlvs.length
+    ? `<table><thead><tr><th>Client</th><th>Project</th><th>Status</th><th>Drive / Archive</th><th>Expiry</th><th>Link</th></tr></thead><tbody>${dlvs.map(d => `
+        <tr>
+          <td><strong>${esc(d.client_name)}</strong></td>
+          <td>${esc(d.project)}</td>
+          <td><span class="chip ${d.status === 'delivered' ? 'live' : (d.status === 'link_expired' ? 'VENDOR_PITCH_NOISE' : 'active')}">${esc(d.status.replace('_', ' '))}</span></td>
+          <td class="kv" style="margin:0">${esc(d.drive_location || '—')}</td>
+          <td>${esc(d.expires_on || '—')}</td>
+          <td>${d.link ? `<button class="btn" onclick="copyText('${esc(d.link)}','Link copied')">Copy Link</button>` : '—'}</td>
+        </tr>`).join('')}</tbody></table>`
+    : '<div class="kv">No deliverables tracked yet.</div>';
+  const cp = STATE.career_pulse || {};
+  document.getElementById('career-pulse-summary').textContent = cp.summary || 'Not connected.';
+
   // General review notes (Improve tab)
   const rnl = document.getElementById('review-notes-list');
   const rns = STATE.review_notes || [];
@@ -1030,6 +1071,24 @@ async function moveBookingStage(id, stage) {
 async function scanSyncAndGaps() {
   const res = await api('/api/sync/scan', {});
   if (res.ok) { STATE = res.state; render(); toast(`Scan done: ${res.gaps_added} gap(s), ${res.sent_ingested} sent logged`); }
+}
+async function createDeliverable() {
+  const client_name = document.getElementById('nd-client').value.trim();
+  if (!client_name) return;
+  const res = await api('/api/deliverables/save', {
+    client_name,
+    project: document.getElementById('nd-project').value.trim(),
+    drive_location: document.getElementById('nd-drive').value.trim(),
+    link: document.getElementById('nd-link').value.trim(),
+    expires_on: document.getElementById('nd-exp').value.trim(),
+    notes: document.getElementById('nd-notes').value.trim(),
+    status: 'delivered',
+  });
+  if (res.ok) {
+    ['nd-client','nd-project','nd-drive','nd-link','nd-exp','nd-notes'].forEach(i => document.getElementById(i).value = '');
+    document.getElementById('new-dlv-form').classList.add('hidden');
+    STATE = res.state; render(); toast(`Added deliverable: ${client_name}`);
+  }
 }
 async function blockDomain(domain) {
   const res = await api('/api/hygiene/block-domain', {domain});

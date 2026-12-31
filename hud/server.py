@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from gmail_assistant import audit, bookings, digest, feedback, gmail_filters, hygiene, knowledge, learner, promotion, style_learner, sync, trust  # noqa: E402
+from gmail_assistant import audit, bookings, career_bridge, deliverables, digest, feedback, gmail_filters, hygiene, knowledge, learner, promotion, style_learner, sync, trust  # noqa: E402
 from gmail_assistant.config import OWN_ACCOUNTS, SIGN_OFF  # noqa: E402
 from gmail_assistant.sample_data import SAMPLE_EMAILS  # noqa: E402
 from gmail_assistant.triage import EmailMeta, triage_email  # noqa: E402
@@ -114,6 +114,8 @@ def build_state() -> dict[str, Any]:
     booking_items = bookings.load_bookings()
     booking_summary = bookings.pipeline_summary()
     hygiene_report = hygiene.analyze_hygiene(emails)
+    deliverable_items = deliverables.load_deliverables()
+    career_pulse = career_bridge.load_career_pulse()
 
     return {
         "counts": {**counts, "needs_review": k_stats["needs_review"], "knowledge_confirmed": k_stats["confirmed"]},
@@ -132,6 +134,8 @@ def build_state() -> dict[str, Any]:
         "bookings": booking_items,
         "booking_summary": booking_summary,
         "booking_stages": [{"id": s, "label": bookings.STAGE_LABELS[s]} for s in bookings.STAGES],
+        "deliverables": deliverable_items,
+        "career_pulse": career_pulse,
         "hygiene": hygiene_report,
         "audit": {"events": audit_events, "summary": audit_summary},
         "review_notes": feedback.load_review_notes(limit=30),
@@ -405,6 +409,25 @@ class HudHandler(BaseHTTPRequestHandler):
             item = feedback.add_review_note(text, category=str(body.get("category", "general")))
             audit.log_event(kind="review_note", detail=f"[{item['category']}] {text[:120]}")
             self._send_json({"ok": True, "note": item, "state": build_state()})
+            return
+
+        if parsed.path == "/api/deliverables/save":
+            try:
+                item = deliverables.upsert_deliverable(
+                    item_id=str(body.get("id", "")),
+                    client_name=str(body.get("client_name", "")),
+                    project=str(body.get("project", "")),
+                    status=str(body.get("status", "editing")),
+                    link=str(body.get("link", "")),
+                    drive_location=str(body.get("drive_location", "")),
+                    expires_on=str(body.get("expires_on", "")),
+                    notes=str(body.get("notes", "")),
+                )
+            except ValueError as exc:
+                self._send_json({"ok": False, "error": str(exc)}, HTTPStatus.BAD_REQUEST)
+                return
+            audit.log_event(kind="deliverable", detail=f"saved deliverable: {item['client_name']} ({item['status']})")
+            self._send_json({"ok": True, "deliverable": item, "state": build_state()})
             return
 
         if parsed.path == "/api/hygiene/block-domain":

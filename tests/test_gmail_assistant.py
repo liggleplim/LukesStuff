@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from gmail_assistant import audit, bookings, digest, feedback, gmail_filters, hygiene, knowledge, learner, ledger, promotion, style_learner, sync, trust
+from gmail_assistant import audit, bookings, career_bridge, deliverables, digest, feedback, gmail_filters, hygiene, knowledge, learner, ledger, promotion, style_learner, sync, trust
 from gmail_assistant.sample_data import SAMPLE_EMAILS
 from gmail_assistant.triage import (
     NEW_INQUIRY,
@@ -350,6 +350,35 @@ class TestLearningAndPromotionLoop(unittest.TestCase):
             )
             self.assertIn("Weekly Review & Audit Digest", md)
             self.assertIn("spamshop.com", md)
+
+    def test_deliverables_and_career_bridge(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            dp = Path(td) / "deliverables.json"
+            item = deliverables.upsert_deliverable(
+                client_name="Taylor & Sam",
+                project="Full Wedding Film",
+                status="delivered",
+                link="https://example.com/taylor",
+                drive_location="Archive / 2026 / Taylor",
+                expires_on="2027-06-01",
+                path=dp,
+            )
+            self.assertEqual(item["status"], "delivered")
+            self.assertEqual(len(deliverables.load_deliverables(dp)), 3)
+
+            # Missing Pipeline root returns safe unavailable state
+            missing = career_bridge.load_career_pulse(pipeline_root=Path(td) / "no_such_dir")
+            self.assertFalse(missing["available"])
+
+            # Fake Pipeline report returns exact counts
+            pr = Path(td) / "pipe"
+            (pr / "data").mkdir(parents=True)
+            (pr / "data" / "gmail-connector-reply-report-latest.json").write_text('{"replies": [{}, {}]}', encoding="utf-8")
+            (pr / "data" / "gmail-connector-interview-requests-latest.json").write_text('{"interviews": [{}]}', encoding="utf-8")
+            pulse = career_bridge.load_career_pulse(pipeline_root=pr)
+            self.assertTrue(pulse["available"])
+            self.assertEqual(pulse["replies"], 2)
+            self.assertEqual(pulse["interviews"], 1)
 
 
 if __name__ == "__main__":
