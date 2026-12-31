@@ -1,6 +1,6 @@
 # Gemini Personal Agent Handoff — Luke Porter Films Gmail Assistant
 
-Generated from `LukesStuff` HUD on **2026-12-30 21:51**.
+Generated from `LukesStuff` HUD on **2026-12-30 22:08**.
 Paste or upload this file to your **Gemini Personal Agent** in the Google Gemini app to sync the latest zero-token filters, triage gate, and rules.
 
 ---
@@ -122,11 +122,11 @@ Only **confirmed** items from the HUD **Improve** tab appear here. Unconfirmed `
 
 ## 6. Learned Voice Profile & Approved Templates
 
-* **Sent replies analyzed:** 2
-* **Preferred greeting:** `Hey`
-* **Average length:** 6.0 words / 1.0 sentences
+* **Sent replies analyzed:** 36
+* **Preferred greeting:** `Hi`
+* **Average length:** 51.9 words / 3.5 sentences
 * **Average edit distance from drafts:** 0.0%
-* **`xLuke` sign-off rate:** 0.0%
+* **`xLuke` sign-off rate:** 8.3%
 
 ### Recent Style Notes
 - *(Log sent replies in the HUD **Templates** tab to teach voice edits over time.)*
