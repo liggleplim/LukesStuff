@@ -132,6 +132,8 @@ def build_state() -> dict[str, Any]:
         "booking_summary": booking_summary,
         "booking_stages": [{"id": s, "label": bookings.STAGE_LABELS[s]} for s in bookings.STAGES],
         "audit": {"events": audit_events, "summary": audit_summary},
+        "review_notes": feedback.load_review_notes(limit=30),
+        "submissions": list(reversed(feedback.submissions()[-30:])),
         "submissions_count": len(feedback.submissions()),
         "filters": {
             "work_query": gmail_filters.build_work_trigger_query(),
@@ -391,6 +393,16 @@ class HudHandler(BaseHTTPRequestHandler):
                 detail=f"gaps found: {len(gaps)}, sent ingested: {sent_res['added']}",
             )
             self._send_json({"ok": True, "gaps_added": len(gaps), "sent_ingested": sent_res["added"], "state": build_state()})
+            return
+
+        if parsed.path == "/api/review-notes/add":
+            text = str(body.get("note", "")).strip()
+            if not text:
+                self._send_json({"ok": False, "error": "note required"}, HTTPStatus.BAD_REQUEST)
+                return
+            item = feedback.add_review_note(text, category=str(body.get("category", "general")))
+            audit.log_event(kind="review_note", detail=f"[{item['category']}] {text[:120]}")
+            self._send_json({"ok": True, "note": item, "state": build_state()})
             return
 
         if parsed.path == "/api/export-handoff":

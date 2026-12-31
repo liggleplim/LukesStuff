@@ -303,6 +303,22 @@
     </div>
 
     <div class="card">
+      <h2>Notes for Next Automated Review</h2>
+      <div class="kv">Not tied to a specific email? Leave any instruction, preference, or idea here — the next AI review reads every open note first.</div>
+      <div style="display:flex;gap:8px;margin:8px 0">
+        <select id="rn-cat" style="background:#0b0d11;color:#f2f4f8;border:1px solid rgba(255,255,255,0.12);border-radius:8px;padding:8px 10px">
+          <option value="general">General</option>
+          <option value="filtering">Filtering / Spam</option>
+          <option value="tone">Voice / Tone</option>
+          <option value="feature">Feature Idea</option>
+        </select>
+        <input type="text" id="rn-text" placeholder="e.g. 'Change my inquiry reply to mention a free 15-min call'..." />
+        <button class="btn gold" onclick="addReviewNote()">Save Note</button>
+      </div>
+      <div id="review-notes-list"></div>
+    </div>
+
+    <div class="card">
       <h2>Open Prompts for Luke</h2>
       <div id="open-questions"></div>
       <div style="display:flex;gap:8px;margin-top:10px">
@@ -438,6 +454,11 @@
       </h2>
       <div class="kv">Labeled submissions: <strong id="sub-count">0</strong> · Proposed/active rules: <strong id="prop-count">0</strong></div>
       <div class="kv">Every time you click <strong>Mark Unwanted</strong> or <strong>Mark Client</strong> on an inbox tile, it feeds the precision/support learner and replays against your rules.</div>
+    </div>
+    <div class="card">
+      <h2>Recent Feedback &amp; Context History</h2>
+      <div class="kv">Every email you labeled or explained — used by the learner and next automated review.</div>
+      <div id="feedback-history-list"></div>
     </div>
     <div class="grid-2">
       <div class="card">
@@ -620,6 +641,9 @@ function render() {
         <div class="snippet">${esc(cur.snippet)}</div>
         <div class="kv" style="margin-bottom:4px"><strong>Why:</strong></div>
         <ul class="reasons">${t.reasons.map(r => `<li>${esc(r)}</li>`).join('')}</ul>
+        <div style="margin:10px 0 4px">
+          <input type="text" id="email-note-input" placeholder="Optional note for next review (why this was promo / client / custom rule)..." />
+        </div>
         <div class="btn-row">
           <button class="btn ok" onclick="sendFeedback('Client-Inquiries', true)">Mark Client (+Allow)</button>
           <button class="btn danger" onclick="sendFeedback('Unwanted', true)">Mark Unwanted (+Block)</button>
@@ -658,6 +682,14 @@ function render() {
   document.getElementById('k-progress-text').textContent = `${ks.confirmed} / ${ks.total} confirmed (${pct}%)`;
   document.getElementById('k-progress-bar').style.width = `${pct}%`;
 
+  // General review notes (Improve tab)
+  const rnl = document.getElementById('review-notes-list');
+  const rns = STATE.review_notes || [];
+  rnl.innerHTML = rns.length
+    ? rns.map(n => `<div class="improve-item open" style="padding:9px 12px"><div class="improve-head" style="margin-bottom:2px"><span class="chip active">${esc(n.category)}</span><span class="kv" style="margin:0">${esc(n.at)}</span></div><div>${esc(n.note)}</div></div>`).join('')
+    : '<div class="kv">No open review notes yet.</div>';
+
+  // Open prompts
   const oq = document.getElementById('open-questions');
   oq.innerHTML = (STATE.knowledge.open_questions || []).map(q => `
     <div class="improve-item ${esc(q.status)}">
@@ -769,6 +801,11 @@ function render() {
   // Trust & Learn
   document.getElementById('sub-count').textContent = STATE.submissions_count;
   document.getElementById('prop-count').textContent = STATE.proposals.length;
+  const fhl = document.getElementById('feedback-history-list');
+  const subs = STATE.submissions || [];
+  fhl.innerHTML = subs.length
+    ? `<table><thead><tr><th>Time</th><th>Subject / Sender</th><th>Label</th><th>Your Context Note</th><th>Pts</th></tr></thead><tbody>${subs.map(s => `<tr><td>${esc(s.at)}</td><td><strong>${esc(s.subject)}</strong><div class="kv" style="margin:0">${esc(s.sender)}</div></td><td><span class="chip ${s.label === 'Unwanted' ? 'VENDOR_PITCH_NOISE' : 'REAL_CLIENT_THREAD'}">${esc(s.label)}</span></td><td>${esc(s.note || '—')}</td><td>+${s.points || 0}</td></tr>`).join('')}</tbody></table>`
+    : '<div class="kv">No feedback notes logged yet. Label any email (with an optional note) to build your review history.</div>';
   document.getElementById('blocked-domains').value = (STATE.trust.blocked_domains || []).join('\n');
   document.getElementById('blocked-addresses').value = (STATE.trust.blocked_addresses || []).join('\n');
   document.getElementById('known-domains').value = (STATE.trust.known_client_domains || []).join('\n');
@@ -779,14 +816,27 @@ function render() {
 }
 
 async function sendFeedback(label, updateTrust) {
-  const cur = STATE.emails.find(e => e.message_id === SELECTED_ID);
+  const cur = (DEMO_MODE ? [...DEMO_LEADS, ...(STATE.emails || [])] : (STATE.emails || [])).find(e => e.message_id === SELECTED_ID);
   if (!cur) return;
+  const noteEl = document.getElementById('email-note-input');
+  const note = noteEl ? noteEl.value.trim() : '';
   const res = await api('/api/feedback', {
     message_id: cur.message_id, sender: cur.sender, subject: cur.subject,
     snippet: cur.snippet, label, predicted_label: cur.triage.classification,
-    update_trust: updateTrust
+    note, update_trust: updateTrust
   });
-  if (res.ok) { STATE = res.state; render(); toast(`Saved as ${label} (+${res.submission.points} pts)`); }
+  if (res.ok) {
+    if (noteEl) noteEl.value = '';
+    STATE = res.state; render();
+    toast(`Saved as ${label} (+${res.submission.points} pts)`);
+  }
+}
+async function addReviewNote() {
+  const el = document.getElementById('rn-text');
+  const cat = document.getElementById('rn-cat').value;
+  if (!el.value.trim()) return;
+  const res = await api('/api/review-notes/add', {note: el.value.trim(), category: cat});
+  if (res.ok) { el.value = ''; STATE = res.state; render(); toast('Saved note for next review (+1 pt)'); }
 }
 async function answerQ(id, answer) {
   const res = await api('/api/knowledge/answer', {id, answer});

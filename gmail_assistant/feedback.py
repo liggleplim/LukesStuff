@@ -226,3 +226,33 @@ def active_rules(*, target_label: str | None = None, base: Path | None = None) -
         tl = target_label.lower()
         items = [p for p in items if str(p.get("target_label", "")).lower() == tl]
     return items
+
+
+# --- General notes for the next automated review ---------------------------------------
+def add_review_note(
+    note: str,
+    *,
+    category: str = "general",
+    base: Path | None = None,
+) -> dict[str, Any]:
+    """Save a freeform instruction/context note for the next agentic review pass."""
+    text = (note or "").strip()
+    if not text:
+        raise ValueError("note cannot be empty")
+    b = _ensure_dir(base)
+    item = {
+        "id": "note-" + uuid.uuid4().hex[:8],
+        "at": _now(),
+        "category": (category or "general").strip(),
+        "note": text,
+        "status": "open",
+    }
+    _append_jsonl(b / "review_notes.jsonl", item)
+    _append_jsonl(b / "points.jsonl", {"at": item["at"], "id": item["id"], "kind": "note", "points": POINTS["note"]})
+    return item
+
+
+def load_review_notes(*, limit: int = 50, base: Path | None = None) -> list[dict[str, Any]]:
+    b = _ensure_dir(base)
+    rows = _read_jsonl(b / "review_notes.jsonl")
+    return list(reversed(rows[-limit:]))
