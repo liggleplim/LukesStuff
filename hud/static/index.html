@@ -82,8 +82,43 @@
     border-radius: 9px; padding: 9px 13px; font-size: 12px; margin-bottom: 16px;
     box-shadow: 0 0 20px rgba(232, 184, 75, 0.08);
   }
-  .layout { display: grid; grid-template-columns: 1.45fr 1fr; gap: 16px; align-items: start; }
+  .layout { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: 16px; align-items: start; }
   .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+  .filter-bar {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    flex-wrap: wrap; margin-bottom: 14px;
+  }
+  .filter-pills { display: flex; gap: 6px; flex-wrap: wrap; }
+  .pill {
+    background: var(--panel); color: var(--muted); border: 1px solid var(--border);
+    padding: 6px 12px; border-radius: 999px; cursor: pointer; font-size: 12px; font-weight: 600;
+    transition: all 0.14s ease;
+  }
+  .pill:hover { color: var(--text); border-color: rgba(255,255,255,0.2); }
+  .pill.active {
+    color: var(--gold); background: var(--gold-dim); border-color: var(--border-gold);
+    box-shadow: 0 0 14px rgba(232, 184, 75, 0.16);
+  }
+  .calm-card {
+    grid-column: 1 / -1;
+    background:
+      radial-gradient(520px 220px at 18% 0%, rgba(66, 211, 146, 0.10), transparent 65%),
+      radial-gradient(460px 200px at 88% 10%, rgba(232, 184, 75, 0.10), transparent 65%),
+      var(--panel);
+    border: 1px solid rgba(66, 211, 146, 0.25);
+    border-radius: var(--radius); padding: 28px 26px;
+    box-shadow: 0 10px 36px rgba(0, 0, 0, 0.34), 0 0 36px rgba(66, 211, 146, 0.06);
+  }
+  .calm-card h2 { margin: 0 0 6px; font-size: 20px; font-weight: 650; }
+  .calm-card p { margin: 0 0 16px; color: var(--muted); font-size: 13.5px; max-width: 560px; }
+  .pulse-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; margin-top: 14px; }
+  .pulse-item {
+    background: rgba(11, 13, 18, 0.6); border: 1px solid var(--border); border-radius: 10px;
+    padding: 12px 13px; cursor: pointer; transition: border-color 0.14s ease;
+  }
+  .pulse-item:hover { border-color: var(--border-gold); }
+  .pulse-item .title { font-weight: 600; font-size: 13.5px; margin-bottom: 3px; }
+  .pulse-item .sub { font-size: 11.5px; color: var(--muted); }
   .tile {
     background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius);
     padding: 14px; cursor: pointer; transition: border-color 0.16s, transform 0.14s, box-shadow 0.16s;
@@ -106,6 +141,7 @@
   .detail {
     background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius);
     padding: 18px; position: sticky; top: 82px; box-shadow: 0 10px 32px rgba(0, 0, 0, 0.36);
+    min-width: 0; overflow-wrap: anywhere;
   }
   .detail h2 { margin: 8px 0 6px; font-size: 16px; }
   .kv { color: var(--muted); font-size: 12px; margin-bottom: 8px; }
@@ -113,6 +149,7 @@
   .snippet {
     background: rgba(11, 13, 18, 0.7); border: 1px solid var(--border); border-radius: 9px;
     padding: 12px; margin: 12px 0; font-size: 13px; color: #dbe0ea;
+    overflow-wrap: anywhere; word-break: break-word; max-height: 240px; overflow-y: auto;
   }
   .reasons { margin: 8px 0 14px; padding-left: 18px; color: var(--muted); font-size: 12.5px; }
   .btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
@@ -203,9 +240,21 @@
     Showing audit-based sample emails (no live Gmail credentials needed). Drop exported metadata into <code>data/emails.json</code> anytime to score real mail.
   </div>
 
-  <!-- TAB 1: INBOX -->
+  <!-- TAB 1: INBOX (Calm Focused Home Base) -->
   <section id="tab-inbox">
-    <div class="layout">
+    <div class="filter-bar">
+      <div class="filter-pills" id="inbox-filters">
+        <button class="pill active" data-filter="focused">Focused</button>
+        <button class="pill" data-filter="NEW_INQUIRY">Inquiries</button>
+        <button class="pill" data-filter="REAL_CLIENT_THREAD">Active Threads</button>
+        <button class="pill" data-filter="noise" id="pill-noise">Filtered Noise</button>
+        <button class="pill" data-filter="all">All</button>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center">
+        <button class="btn" id="demo-toggle-btn" onclick="toggleDemoMode()">Preview Demo Leads</button>
+      </div>
+    </div>
+    <div class="layout" id="inbox-layout">
       <div class="tiles" id="email-tiles"></div>
       <div class="detail" id="email-detail"><span class="kv">Select a tile to inspect its triage decision.</span></div>
     </div>
@@ -429,6 +478,43 @@
 <script>
 let STATE = null;
 let SELECTED_ID = null;
+let INBOX_FILTER = 'focused';
+let DEMO_MODE = false;
+
+const DEMO_LEADS = [
+  {
+    message_id: 'demo-karly', sender: 'Karly Perry <karly.perry@example.com>',
+    recipient: 'lukeporterfilms@gmail.com', account: 'lukeporterfilms@gmail.com',
+    subject: 'Re: Karly & Sam Wedding Video Timeline',
+    snippet: 'Sounds amazing! Can we also add the drone clip from the ceremony exit to the highlight film?',
+    triage: { classification: 'REAL_CLIENT_THREAD', layer: 'layer2_triage', action: 'draft_reply', tokens_saved: false, sender_tier: 'known_client', reasons: ['ongoing thread with Luke’s prior reply', 'labeled Client-Inquiries'] }
+  },
+  {
+    message_id: 'demo-elena', sender: 'Elena Alvarez <elena.alvarez@example.com>',
+    recipient: 'lukeporterfilms@gmail.com', account: 'lukeporterfilms@gmail.com',
+    subject: 'Wedding Videography Availability — June 2027',
+    snippet: 'Hi Luke! We love your films and wanted to check your availability and booking packages for June 19, 2027 in Sundance.',
+    triage: { classification: 'NEW_INQUIRY', layer: 'layer2_triage', action: 'notify_only', tokens_saved: false, sender_tier: 'unknown', reasons: ['inquiry keywords: wedding, videography, availability, booking'] }
+  },
+  {
+    message_id: 'demo-marisa', sender: 'Marisa Bradley <marisa.bradley@example.com>',
+    recipient: 'lukeporterfilms@gmail.com', account: 'lukeporterfilms@gmail.com',
+    subject: 'Re: Past wedding footage question',
+    snippet: 'Hey Luke, quick question about downloading the raw wedding footage link we got last fall.',
+    triage: { classification: 'REAL_CLIENT_THREAD', layer: 'layer2_triage', action: 'draft_reply', tokens_saved: false, sender_tier: 'known_client', reasons: ['ongoing thread with Luke’s prior reply', 'past-client keyword: footage'] }
+  },
+];
+
+function toggleDemoMode() {
+  DEMO_MODE = !DEMO_MODE;
+  SELECTED_ID = null;
+  document.getElementById('demo-toggle-btn').textContent = DEMO_MODE ? 'Hide Demo Leads' : 'Preview Demo Leads';
+  render();
+}
+function jumpToTab(name) {
+  const btn = document.querySelector(`#tabs button[data-tab="${name}"]`);
+  if (btn) btn.click();
+}
 
 function toast(msg) {
   const el = document.getElementById('toast');
@@ -461,48 +547,88 @@ function render() {
   badge.classList.toggle('hidden', STATE.counts.needs_review === 0);
   document.getElementById('sample-banner').classList.toggle('hidden', !STATE.using_sample_data);
 
-  // Inbox tiles
-  const tiles = document.getElementById('email-tiles');
-  tiles.innerHTML = '';
-  STATE.emails.forEach(em => {
+  // Inbox tiles (Focused by default — spam & promos completely hidden!)
+  const realEmails = STATE.emails || [];
+  const sourceEmails = DEMO_MODE ? [...DEMO_LEADS, ...realEmails] : realEmails;
+  const noiseCount = realEmails.filter(e => e.triage.action === 'block').length;
+  document.getElementById('pill-noise').textContent = `Filtered Noise (${noiseCount})`;
+  document.querySelectorAll('#inbox-filters .pill').forEach(p => p.classList.toggle('active', p.dataset.filter === INBOX_FILTER));
+
+  const visibleEmails = sourceEmails.filter(em => {
     const t = em.triage;
-    const div = document.createElement('div');
-    div.className = 'tile' + (t.action === 'block' ? ' dim' : '') + (em.message_id === SELECTED_ID ? ' selected' : '');
-    div.onclick = () => { SELECTED_ID = em.message_id; render(); };
-    div.innerHTML = `
-      <div class="tile-top">
-        <span class="chip ${esc(t.classification)}">${esc(t.classification)}</span>
-        <span class="kv" style="margin:0">${t.tokens_saved ? '0-body' : 'body ok'}</span>
-      </div>
-      <h3>${esc(em.subject)}</h3>
-      <div class="meta">${esc(em.sender)}</div>
-    `;
-    tiles.appendChild(div);
+    if (INBOX_FILTER === 'focused') return t.classification === 'NEW_INQUIRY' || t.classification === 'REAL_CLIENT_THREAD';
+    if (INBOX_FILTER === 'noise') return t.action === 'block';
+    if (INBOX_FILTER === 'all') return true;
+    return t.classification === INBOX_FILTER;
   });
 
-  // Detail
+  const layout = document.getElementById('inbox-layout');
+  const tiles = document.getElementById('email-tiles');
   const det = document.getElementById('email-detail');
-  const cur = STATE.emails.find(e => e.message_id === SELECTED_ID) || STATE.emails[0];
-  if (cur) {
-    SELECTED_ID = cur.message_id;
-    const t = cur.triage;
-    det.innerHTML = `
-      <span class="chip ${esc(t.classification)}">${esc(t.classification)}</span>
-      <h2>${esc(cur.subject)}</h2>
-      <div class="kv">From: <strong>${esc(cur.sender)}</strong></div>
-      <div class="kv">Account: <strong>${esc(cur.account || cur.recipient)}</strong> · Tier: <strong>${esc(t.sender_tier)}</strong> · Layer: <strong>${esc(t.layer)}</strong></div>
-      <div class="kv">Action: <strong>${esc(t.action)}</strong></div>
-      <div class="snippet">${esc(cur.snippet)}</div>
-      <div class="kv" style="margin-bottom:4px"><strong>Why:</strong></div>
-      <ul class="reasons">${t.reasons.map(r => `<li>${esc(r)}</li>`).join('')}</ul>
-      <div class="btn-row">
-        <button class="btn ok" onclick="sendFeedback('Client-Inquiries', true)">Mark Client (+Allow)</button>
-        <button class="btn danger" onclick="sendFeedback('Unwanted', true)">Mark Unwanted (+Block)</button>
-        <button class="btn" onclick="sendFeedback('Other', false)">Mark Other</button>
-        <button class="btn" onclick="trackLead()">+ Track Lead</button>
-        <button class="btn gold" onclick="copyText(STATE.sign_off, 'Sign-off copied')">Copy Sign-Off</button>
-      </div>
-    `;
+  tiles.innerHTML = '';
+
+  if (!visibleEmails.length && INBOX_FILTER !== 'noise') {
+    layout.style.gridTemplateColumns = '1fr';
+    det.classList.add('hidden');
+    const bks = (STATE.bookings || []).filter(b => b.stage !== 'archived').slice(0, 6);
+    tiles.innerHTML = `
+      <div class="calm-card">
+        <h2>All clear — nothing urgent waiting on you.</h2>
+        <p>${noiseCount} promotional, alert, and automated emails were quietly blocked at 0 body tokens. Switch to <strong>Filtered Noise</strong> anytime if you want to audit them, or work on your active studio pipeline below.</p>
+        <div class="btn-row" style="margin-bottom:14px">
+          <button class="btn gold" onclick="jumpToTab('pipeline')">Open Pipeline</button>
+          <button class="btn" onclick="toggleDemoMode()">Preview Demo Leads</button>
+          <button class="btn" onclick="INBOX_FILTER='noise'; render();">Audit Filtered Noise (${noiseCount})</button>
+        </div>
+        ${bks.length ? `<div class="kv" style="margin-top:10px"><strong>Pipeline Pulse</strong> — active leads &amp; projects</div>
+        <div class="pulse-grid">${bks.map(b => `
+          <div class="pulse-item" onclick="jumpToTab('pipeline')">
+            <div class="tile-top" style="margin-bottom:5px"><span class="chip ${b.stage === 'inquiry' ? 'NEW_INQUIRY' : (b.stage === 'delivered' ? 'REAL_CLIENT_THREAD' : 'active')}">${esc(b.stage.replace('_', ' '))}</span><span class="kv" style="margin:0">${esc(b.value || '')}</span></div>
+            <div class="title">${esc(b.client_name)}</div>
+            <div class="sub">${esc(b.service)}${b.event_date ? ' · ' + esc(b.event_date) : ''}</div>
+          </div>`).join('')}</div>` : ''}
+      </div>`;
+  } else {
+    layout.style.gridTemplateColumns = '';
+    det.classList.remove('hidden');
+    visibleEmails.forEach(em => {
+      const t = em.triage;
+      const div = document.createElement('div');
+      div.className = 'tile' + (t.action === 'block' ? ' dim' : '') + (em.message_id === SELECTED_ID ? ' selected' : '');
+      div.onclick = () => { SELECTED_ID = em.message_id; render(); };
+      div.innerHTML = `
+        <div class="tile-top">
+          <span class="chip ${esc(t.classification)}">${esc(t.classification)}</span>
+          <span class="kv" style="margin:0">${em.message_id.startsWith('demo-') ? 'demo' : (t.tokens_saved ? '0-body' : 'body ok')}</span>
+        </div>
+        <h3>${esc(em.subject)}</h3>
+        <div class="meta">${esc(em.sender)}</div>
+      `;
+      tiles.appendChild(div);
+    });
+
+    const cur = visibleEmails.find(e => e.message_id === SELECTED_ID) || visibleEmails[0];
+    if (cur) {
+      SELECTED_ID = cur.message_id;
+      const t = cur.triage;
+      det.innerHTML = `
+        <span class="chip ${esc(t.classification)}">${esc(t.classification)}</span>
+        <h2>${esc(cur.subject)}</h2>
+        <div class="kv">From: <strong>${esc(cur.sender)}</strong></div>
+        <div class="kv">Account: <strong>${esc(cur.account || cur.recipient)}</strong> · Tier: <strong>${esc(t.sender_tier)}</strong> · Layer: <strong>${esc(t.layer)}</strong></div>
+        <div class="kv">Action: <strong>${esc(t.action)}</strong></div>
+        <div class="snippet">${esc(cur.snippet)}</div>
+        <div class="kv" style="margin-bottom:4px"><strong>Why:</strong></div>
+        <ul class="reasons">${t.reasons.map(r => `<li>${esc(r)}</li>`).join('')}</ul>
+        <div class="btn-row">
+          <button class="btn ok" onclick="sendFeedback('Client-Inquiries', true)">Mark Client (+Allow)</button>
+          <button class="btn danger" onclick="sendFeedback('Unwanted', true)">Mark Unwanted (+Block)</button>
+          <button class="btn" onclick="sendFeedback('Other', false)">Mark Other</button>
+          <button class="btn" onclick="trackLead()">+ Track Lead</button>
+          <button class="btn gold" onclick="copyText(STATE.sign_off, 'Sign-off copied')">Copy Sign-Off</button>
+        </div>
+      `;
+    }
   }
 
   // Pipeline (Phase 4a)
@@ -834,6 +960,14 @@ document.querySelectorAll('#tabs button').forEach(btn => {
     ['inbox', 'pipeline', 'improve', 'templates', 'rules', 'learn', 'handoff'].forEach(t => {
       document.getElementById('tab-' + t).classList.toggle('hidden', t !== btn.dataset.tab);
     });
+  };
+});
+
+document.querySelectorAll('#inbox-filters .pill').forEach(pill => {
+  pill.onclick = () => {
+    INBOX_FILTER = pill.dataset.filter;
+    SELECTED_ID = null;
+    render();
   };
 });
 
