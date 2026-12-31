@@ -181,6 +181,7 @@
   </div>
   <nav id="tabs">
     <button data-tab="inbox" class="active">Inbox</button>
+    <button data-tab="pipeline">Pipeline</button>
     <button data-tab="improve">Improve <span class="badge-count" id="improve-badge">0</span></button>
     <button data-tab="templates">Templates &amp; Voice</button>
     <button data-tab="rules">Filters &amp; Rules</button>
@@ -210,7 +211,38 @@
     </div>
   </section>
 
-  <!-- TAB 2: IMPROVE (Executive Assistant Knowledge Builder) -->
+  <!-- TAB 2: PIPELINE (Phase 4a Lead & Booking Tracker) -->
+  <section id="tab-pipeline" class="hidden">
+    <div class="counters" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
+      <div class="kpi gold"><div class="num" id="bp-inq">0</div><div class="lbl">Open Inquiries</div></div>
+      <div class="kpi green"><div class="num" id="bp-booked">0</div><div class="lbl">Booked / Active</div></div>
+      <div class="kpi blue"><div class="num" id="bp-edit">0</div><div class="lbl">In Editing</div></div>
+      <div class="kpi"><div class="num" id="bp-val">$0</div><div class="lbl">Est. Active Value</div></div>
+    </div>
+    <div class="card">
+      <h2>
+        Lead &amp; Booking Pipeline
+        <span style="display:flex;gap:8px">
+          <button class="btn" onclick="scanSyncAndGaps()">Scan Gaps &amp; Sent Sync</button>
+          <button class="btn gold" onclick="document.getElementById('new-bk-form').classList.toggle('hidden')">+ Add Booking</button>
+        </span>
+      </h2>
+      <div id="new-bk-form" class="improve-item hidden">
+        <div class="grid-2" style="gap:8px">
+          <input type="text" id="nb-name" placeholder="Client name" />
+          <input type="text" id="nb-email" placeholder="Client email" />
+          <input type="text" id="nb-date" placeholder="Event date (YYYY-MM-DD)" />
+          <input type="text" id="nb-service" placeholder="Package / service" />
+          <input type="text" id="nb-value" placeholder="Value (e.g. $3,500)" />
+          <input type="text" id="nb-notes" placeholder="Notes" />
+        </div>
+        <div class="btn-row"><button class="btn gold" onclick="createBooking()">Save Booking</button></div>
+      </div>
+      <div id="pipeline-list"></div>
+    </div>
+  </section>
+
+  <!-- TAB 3: IMPROVE (Executive Assistant Knowledge Builder) -->
   <section id="tab-improve" class="hidden">
     <div class="card">
       <h2>
@@ -467,10 +499,32 @@ function render() {
         <button class="btn ok" onclick="sendFeedback('Client-Inquiries', true)">Mark Client (+Allow)</button>
         <button class="btn danger" onclick="sendFeedback('Unwanted', true)">Mark Unwanted (+Block)</button>
         <button class="btn" onclick="sendFeedback('Other', false)">Mark Other</button>
+        <button class="btn" onclick="trackLead()">+ Track Lead</button>
         <button class="btn gold" onclick="copyText(STATE.sign_off, 'Sign-off copied')">Copy Sign-Off</button>
       </div>
     `;
   }
+
+  // Pipeline (Phase 4a)
+  const bs = STATE.booking_summary || {};
+  document.getElementById('bp-inq').textContent = bs.inquiries || 0;
+  document.getElementById('bp-booked').textContent = bs.booked || 0;
+  document.getElementById('bp-edit').textContent = bs.editing || 0;
+  document.getElementById('bp-val').textContent = '$' + Number(bs.active_value || 0).toLocaleString();
+  const stages = STATE.booking_stages || [];
+  const plWrap = document.getElementById('pipeline-list');
+  const bks = STATE.bookings || [];
+  plWrap.innerHTML = bks.length
+    ? `<table><thead><tr><th>Client</th><th>Event Date</th><th>Service</th><th>Value</th><th>Stage</th><th>Notes</th></tr></thead><tbody>${bks.map(b => `
+        <tr>
+          <td><strong>${esc(b.client_name)}</strong><div class="kv" style="margin:0">${esc(b.email)}</div></td>
+          <td>${esc(b.event_date || 'TBD')}</td>
+          <td>${esc(b.service)}</td>
+          <td>${esc(b.value)}</td>
+          <td><select onchange="moveBookingStage('${esc(b.id)}', this.value)" style="background:#0b0d11;color:#f2f4f8;border:1px solid rgba(255,255,255,0.12);border-radius:6px;padding:4px 6px">${stages.map(s => `<option value="${esc(s.id)}" ${s.id === b.stage ? 'selected' : ''}>${esc(s.label)}</option>`).join('')}</select></td>
+          <td>${esc(b.notes || '')}</td>
+        </tr>`).join('')}</tbody></table>`
+    : '<div class="kv">No leads or bookings tracked yet. Click + Add Booking or + Track Lead on any Inbox tile.</div>';
 
   // Improve tab
   const ks = STATE.knowledge_stats;
@@ -731,6 +785,43 @@ async function recordSentStyle() {
     toast(`Learned style (${res.entry.edit_pct}% edited)`);
   }
 }
+async function trackLead() {
+  const cur = STATE.emails.find(e => e.message_id === SELECTED_ID);
+  if (!cur) return;
+  const emailMatch = (cur.sender || '').match(/<([^>]+)>/);
+  const email = emailMatch ? emailMatch[1] : cur.sender;
+  const name = (cur.sender || '').replace(/<[^>]+>/, '').trim() || email;
+  const res = await api('/api/bookings/save', {
+    client_name: name, email, service: cur.subject, stage: cur.triage.classification === 'REAL_CLIENT_THREAD' ? 'editing' : 'inquiry',
+    account: cur.account || cur.recipient, notes: cur.snippet.slice(0, 140),
+  });
+  if (res.ok) { STATE = res.state; render(); toast(`Tracked lead: ${name}`); }
+}
+async function createBooking() {
+  const client_name = document.getElementById('nb-name').value.trim();
+  if (!client_name) return;
+  const res = await api('/api/bookings/save', {
+    client_name, email: document.getElementById('nb-email').value.trim(),
+    event_date: document.getElementById('nb-date').value.trim(),
+    service: document.getElementById('nb-service').value.trim(),
+    value: document.getElementById('nb-value').value.trim(),
+    notes: document.getElementById('nb-notes').value.trim(),
+    stage: 'inquiry',
+  });
+  if (res.ok) {
+    ['nb-name','nb-email','nb-date','nb-service','nb-value','nb-notes'].forEach(i => document.getElementById(i).value = '');
+    document.getElementById('new-bk-form').classList.add('hidden');
+    STATE = res.state; render(); toast(`Added booking: ${client_name}`);
+  }
+}
+async function moveBookingStage(id, stage) {
+  const res = await api('/api/bookings/stage', {id, stage});
+  if (res.ok) { STATE = res.state; render(); toast(`Moved to ${stage}`); }
+}
+async function scanSyncAndGaps() {
+  const res = await api('/api/sync/scan', {});
+  if (res.ok) { STATE = res.state; render(); toast(`Scan done: ${res.gaps_added} gap(s), ${res.sent_ingested} sent logged`); }
+}
 async function exportHandoff() {
   const res = await api('/api/export-handoff', {});
   if (res.ok) { STATE = res.state; render(); toast('Exported docs/GEMINI_HANDOFF.md'); }
@@ -740,7 +831,7 @@ document.querySelectorAll('#tabs button').forEach(btn => {
   btn.onclick = () => {
     document.querySelectorAll('#tabs button').forEach(b => b.classList.remove('active'));
     btn.classList.add('active');
-    ['inbox', 'improve', 'templates', 'rules', 'learn', 'handoff'].forEach(t => {
+    ['inbox', 'pipeline', 'improve', 'templates', 'rules', 'learn', 'handoff'].forEach(t => {
       document.getElementById('tab-' + t).classList.toggle('hidden', t !== btn.dataset.tab);
     });
   };

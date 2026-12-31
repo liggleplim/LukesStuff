@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from gmail_assistant import audit, feedback, gmail_filters, knowledge, learner, promotion, style_learner, trust  # noqa: E402
+from gmail_assistant import audit, bookings, feedback, gmail_filters, knowledge, learner, promotion, style_learner, sync, trust  # noqa: E402
 from gmail_assistant.config import OWN_ACCOUNTS, SIGN_OFF  # noqa: E402
 from gmail_assistant.sample_data import SAMPLE_EMAILS  # noqa: E402
 from gmail_assistant.triage import EmailMeta, triage_email  # noqa: E402
@@ -111,6 +111,8 @@ def build_state() -> dict[str, Any]:
     templates = style_learner.load_templates()
     voice_profile = style_learner.compute_voice_profile()
     sent_examples = style_learner.load_sent_examples(limit=20)
+    booking_items = bookings.load_bookings()
+    booking_summary = bookings.pipeline_summary()
 
     return {
         "counts": {**counts, "needs_review": k_stats["needs_review"], "knowledge_confirmed": k_stats["confirmed"]},
@@ -126,6 +128,9 @@ def build_state() -> dict[str, Any]:
         "templates": templates,
         "voice_profile": voice_profile,
         "sent_examples": sent_examples,
+        "bookings": booking_items,
+        "booking_summary": booking_summary,
+        "booking_stages": [{"id": s, "label": bookings.STAGE_LABELS[s]} for s in bookings.STAGES],
         "audit": {"events": audit_events, "summary": audit_summary},
         "submissions_count": len(feedback.submissions()),
         "filters": {
@@ -332,6 +337,60 @@ class HudHandler(BaseHTTPRequestHandler):
                 detail=f"logged sent reply ({entry['edit_pct']}% edited, {entry['features']['word_count']} words)",
             )
             self._send_json({"ok": True, "entry": entry, "state": build_state()})
+            return
+
+        if parsed.path == "/api/bookings/save":
+            try:
+                item = bookings.upsert_booking(
+                    booking_id=str(body.get("id", "")),
+                    client_name=str(body.get("client_name", "")),
+                    email=str(body.get("email", "")),
+                    event_date=str(body.get("event_date", "")),
+                    service=str(body.get("service", "")),
+                    value=str(body.get("value", "")),
+                    stage=str(body.get("stage", "inquiry")),
+                    account=str(body.get("account", "lukeporterfilms@gmail.com")),
+                    deliverable_link=str(body.get("deliverable_link", "")),
+                    notes=str(body.get("notes", "")),
+                )
+            except ValueError as exc:
+                self._send_json({"ok": False, "error": str(exc)}, HTTPStatus.BAD_REQUEST)
+                return
+            audit.log_event(kind="booking", detail=f"saved booking: {item['client_name']} ({item['stage']})")
+            self._send_json({"ok": True, "booking": item, "state": build_state()})
+            return
+
+        if parsed.path == "/api/bookings/stage":
+            bid = str(body.get("id", "")).strip()
+            stage = str(body.get("stage", "")).strip()
+            try:
+                item = bookings.move_stage(bid, stage)
+            except ValueError as exc:
+                self._send_json({"ok": False, "error": str(exc)}, HTTPStatus.BAD_REQUEST)
+                return
+            if not item:
+                self._send_json({"ok": False, "error": "booking not found"}, HTTPStatus.NOT_FOUND)
+                return
+            audit.log_event(kind="booking", detail=f"moved {item['client_name']} -> {stage}")
+            self._send_json({"ok": True, "booking": item, "state": build_state()})
+            return
+
+        if parsed.path == "/api/sync/scan":
+            emails = _load_emails()
+            gaps = sync.detect_knowledge_gaps(emails)
+            sent_res = {"added": 0, "skipped": 0}
+            if sync.DEFAULT_SENT_INBOX_PATH.exists():
+                try:
+                    raw_sent = json.loads(sync.DEFAULT_SENT_INBOX_PATH.read_text(encoding="utf-8"))
+                    if isinstance(raw_sent, list):
+                        sent_res = sync.ingest_sent_emails(raw_sent)
+                except (OSError, ValueError):
+                    pass
+            audit.log_event(
+                kind="sync_scan",
+                detail=f"gaps found: {len(gaps)}, sent ingested: {sent_res['added']}",
+            )
+            self._send_json({"ok": True, "gaps_added": len(gaps), "sent_ingested": sent_res["added"], "state": build_state()})
             return
 
         if parsed.path == "/api/export-handoff":

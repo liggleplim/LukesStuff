@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from gmail_assistant import audit, feedback, gmail_filters, knowledge, learner, ledger, promotion, style_learner, trust
+from gmail_assistant import audit, bookings, feedback, gmail_filters, knowledge, learner, ledger, promotion, style_learner, sync, trust
 from gmail_assistant.sample_data import SAMPLE_EMAILS
 from gmail_assistant.triage import (
     NEW_INQUIRY,
@@ -249,6 +249,79 @@ class TestLearningAndPromotionLoop(unittest.TestCase):
             text = md_path.read_text(encoding="utf-8")
             self.assertIn("Learned Voice Profile", text)
             self.assertIn("Shorter, warmer, mention date right away", text)
+
+    def test_sync_ingest_sent_and_gap_detection(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            ep = Path(td) / "emails.json"
+            lp = Path(td) / "ledger.json"
+            ap = Path(td) / "audit.jsonl"
+            slp = Path(td) / "sent.jsonl"
+            kp = Path(td) / "knowledge.json"
+
+            batch = [
+                {
+                    "id": "g-1",
+                    "threadId": "t-1",
+                    "from": "Alex <alex@example.com>",
+                    "to": "lukeporterfilms@gmail.com",
+                    "subject": "Wedding inquiry + second shooter?",
+                    "snippet": "Hi Luke, do you offer a second shooter and rush delivery?",
+                    "date": "2026-12-30T10:00:00Z",
+                },
+                {
+                    "id": "g-2",
+                    "from": "Luke Porter <lukeoporter@gmail.com>",
+                    "to": "lukeporterfilms@gmail.com",
+                    "subject": "Self note",
+                    "snippet": "testing",
+                    "date": "2026-12-30T10:01:00Z",
+                },
+            ]
+            res1 = sync.ingest_emails(batch, emails_path=ep, ledger_path=lp, audit_path=ap)
+            self.assertEqual(res1["added"], 2)
+            self.assertEqual(res1["tokens_saved"], 1)  # self-send blocked at layer 1
+            res2 = sync.ingest_emails(batch, emails_path=ep, ledger_path=lp, audit_path=ap)
+            self.assertEqual(res2["added"], 0)
+            self.assertEqual(res2["skipped"], 2)
+
+            sent_res = sync.ingest_sent_emails(
+                [{"id": "s-1", "subject": "Re: Hi", "sent_text": "Hey Alex! Happy to chat.\n\nThanks so much!\n\nxLuke"}],
+                sent_log_path=slp,
+                ledger_path=lp,
+            )
+            self.assertEqual(sent_res["added"], 1)
+            sent_res_dup = sync.ingest_sent_emails(
+                [{"id": "s-1", "subject": "Re: Hi", "sent_text": "Hey Alex! Happy to chat.\n\nThanks so much!\n\nxLuke"}],
+                sent_log_path=slp,
+                ledger_path=lp,
+            )
+            self.assertEqual(sent_res_dup["added"], 0)
+
+            gaps = sync.detect_knowledge_gaps(
+                [EmailMeta(message_id="g-1", sender="alex@example.com", recipient="lukeporterfilms@gmail.com",
+                           subject="Wedding inquiry", snippet="Do you offer a second shooter and rush delivery?")],
+                knowledge_path=kp,
+            )
+            self.assertEqual(len(gaps), 2)
+
+    def test_bookings_pipeline_crud_and_summary(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            bp = Path(td) / "bookings.json"
+            created = bookings.upsert_booking(
+                client_name="Jordan & Mia",
+                email="jordan@example.com",
+                event_date="2027-09-10",
+                service="Full-Day Cinema",
+                value="$4,500",
+                stage="inquiry",
+                path=bp,
+            )
+            self.assertEqual(created["stage"], "inquiry")
+            moved = bookings.move_stage(created["id"], "retainer_paid", path=bp)
+            self.assertEqual(moved["stage"], "retainer_paid")
+            summary = bookings.pipeline_summary(bp)
+            self.assertEqual(summary["total"], 4)
+            self.assertGreaterEqual(summary["active_value"], 4500.0)
 
 
 if __name__ == "__main__":
